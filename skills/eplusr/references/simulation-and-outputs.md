@@ -1,0 +1,204 @@
+# Simulation, Jobs, SQL Outputs, and Persistence
+
+Reference for configuring EnergyPlus, running single and batch simulations
+(`EplusJob`, `EplusGroupJob`, `run_idf()`, `run_multi()`), extracting
+SQLite/DuckDB and tabular outputs (`EplusSql`), reading `.err`/`.rdd`/`.mdd`,
+and persisting jobs (`save_job()`, `read_job()`).
+
+## Table of contents
+- [EnergyPlus installation and discovery](#energyplus-installation-and-discovery)
+- [Single and group jobs (`EplusJob`, `EplusGroupJob`)](#single-and-group-jobs-eplusjob-eplusgroupjob)
+- [Low-level execution (`run_idf`, `run_multi`, `energyplus`)](#low-level-execution-run_idf-run_multi-energyplus)
+- [SQLite outputs via DuckDB (`report_data`, `tabular_data`)](#sqlite-outputs-via-duckdb-report_data-tabular_data)
+- [Error, RDD, and MDD files](#error-rdd-and-mdd-files)
+- [Saving and restoring jobs (`save_job`, `read_job`)](#saving-and-restoring-jobs-save_job-read_job)
+
+## EnergyPlus installation and discovery
+
+```r
+install_eplus(ver = "latest", local = FALSE, dir = NULL, force = FALSE, portable = FALSE, ...)
+uninstall_eplus(ver)
+download_eplus(ver = "latest", dir, portable = FALSE)  # dir has NO default
+use_eplus(eplus)                                       # version or install dir
+eplus_config(ver)                                      # -> list(version, dir, exe)
+avail_eplus()                                          # -> sorted numeric_version or NULL
+locate_eplus(dirs = NULL)                              # also checks options(eplusr.eplus_dirs = ...)
+is_avail_eplus(ver)                                    # -> logical(1)
+```
+
+Bundled asset paths and cleanup:
+```r
+path_eplus(ver, ..., strict = FALSE)
+path_eplus_processor(ver, ..., strict = FALSE)
+path_eplus_example(ver, file, strict = FALSE)
+path_eplus_weather(ver, file, strict = FALSE)
+path_eplus_dataset(ver, file, strict = FALSE)
+clean_wd(path)
+```
+
+- `install_eplus(portable = TRUE)` unpacks `.zip`/`.tar.gz` without admin
+  privileges (EnergyPlus `>= 8.8`; on macOS, custom `dir` requires `portable = TRUE`).
+
+## Single and group jobs (`EplusJob`, `EplusGroupJob`)
+
+```r
+job <- eplus_job(idf, epw)                             # epw = NULL -> design-day-only
+job <- idf$run(
+  weather, dir = NULL, wait = TRUE, force = FALSE,
+  copy_external = FALSE, echo = wait, readvars = TRUE, backend = "cli"
+)
+
+grp <- group_job(idfs, epws)                           # single IDF or EPW broadcasts
+grp$run(
+  dir = NULL, wait = TRUE, force = FALSE,
+  copy_external = FALSE, echo = wait, separate = TRUE,
+  readvars = TRUE, backend = "cli"
+)
+```
+
+`EplusJob` methods (`cloneable = FALSE`):
+- `job$version()`, `job$path(type = c("all", "idf", "epw"))`, `job$run(...)`,
+  `job$kill()` (when `wait = FALSE`), `job$status()`, `job$errors(info = FALSE)`
+  (strips `"Info"` by default), `job$output_dir(open = FALSE)`,
+  `job$list_files(simplify = FALSE, full = FALSE)`,
+  `job$locate_output(suffix = ".err", strict = TRUE)`, `job$read_rdd()`,
+  `job$read_mdd()`, `job$list_table()`, `job$read_table(name)`,
+  `job$report_data_dict()`, `job$report_data(...)`, `job$tabular_data(...)`.
+
+`EplusGroupJob` methods (`cloneable = FALSE`): same output/status surface with
+`which = NULL` (case indices or names) and leading `index`, `case` columns
+(`grp$status()` includes `job_status` `data.table`).
+
+Snapshot and execution rules:
+- Job constructors require saved local files (`!$is_unsaved()`).
+- At initialization, eplusr snapshots models into `JobModelStore` and
+  automatically adds `Output:SQLite` (`SimpleAndTabular`) and
+  `Output:VariableDictionary` (`IDF`) without altering your original `Idf`.
+- `EplusJob$run(epw = ...)` updates stored weather for subsequent runs;
+  omitting `epw` reuses the existing one; `epw = NULL` runs design-day-only.
+- Pass `copy_external = TRUE` to `$run()` when models reference external files
+  (`Schedule:File`, CSV, FMU) and `dir` differs from the model directory.
+- `backend` accepts `"cli"`, `"api"`, or `function(api, state)` (see
+  `references/api-and-plugins.md`).
+
+## Low-level execution (`run_idf`, `run_multi`, `energyplus`)
+
+```r
+run_idf(model, weather, output_dir, design_day = FALSE, annual = FALSE,
+        expand_obj = TRUE, wait = TRUE, echo = TRUE, eplus = NULL, backend = "cli")
+run_multi(model, weather, output_dir, design_day = FALSE, annual = FALSE,
+          expand_obj = TRUE, wait = TRUE, echo = TRUE, eplus = NULL, backend = "cli")
+energyplus(model, weather, output_dir = NULL, output_prefix = NULL,
+           output_suffix = c("C", "L", "D"), epmacro = TRUE, expand_obj = TRUE,
+           annual = FALSE, design_day = FALSE, eso_to_ip = FALSE, readvars = TRUE,
+           echo = TRUE, wait = TRUE, idd = NULL, eplus = NULL, resources = NULL,
+           backend = "cli")
+```
+
+- `weather` and `output_dir` have **no defaults** in `run_idf()` / `run_multi()`
+  (pass `weather = NULL` for design-day-only, `output_dir = NULL` for
+  `dirname(model)`). Neither copies external file dependencies automatically.
+- `run_multi()` runs an event-driven `processx` pipeline bounded by
+  `eplusr_option("num_parallel")` and rejects duplicate `(model, output_dir)`.
+- Exported standalone processor wrappers (`EPMacro()`, `ExpandObjects()`,
+  `Basement()`, `Slab()`, `EnergyPlus()`, `convertESOMTR()`, `ReadVarsESO()`,
+  `HVAC_Diagram()`) are also available for custom pipelines.
+
+## SQLite outputs via DuckDB (`report_data`, `tabular_data`)
+
+```r
+install_duckdb_sqlite()                  # run once per environment (needs network)
+sql <- eplus_sql("path/to/model.sql")
+sql$path(); sql$path_idf(); sql$list_table()
+sql$read_table("ReportDataDictionary")   # columns converted to snake_case
+sql$report_data_dict()                   # 10-column data.table
+```
+
+- SQL reads use DuckDB `:memory:` + `LOAD sqlite` + `READ_ONLY` attach;
+  multi-case jobs automatically batch SQLite reads across
+  `eplusr_option("num_parallel")` threads.
+- `EplusSql` reads `.sql` directly without checking simulation status.
+
+### `report_data()`
+
+```r
+# EplusJob / EplusSql (Group / Parametric take `which = NULL` first and omit `case`)
+report_data(
+  key_value = NULL, name = NULL, year = NULL, tz = "UTC", case = "auto",
+  all = FALSE, wide = FALSE,
+  period = NULL, month = NULL, day = NULL, hour = NULL, minute = NULL,
+  interval = NULL, simulation_days = NULL,
+  day_type = NULL, environment_name = NULL
+)
+```
+
+- `key_value` & `name`: case-insensitive; `key_value` also accepts a subset of
+  `$report_data_dict()` (`data.frame` with `key_value` and `name` columns; leave
+  `name = NULL`).
+- Filter with `environment_name` or `day_type` to exclude sizing/design days.
+- `all = FALSE, wide = FALSE` returns `(index,) case, datetime, key_value, name, units, value`.
+  `all = TRUE` appends calendar/metadata columns (`month`, `day`, `hour`,
+  `minute`, `dst`, `interval`, `simulation_days`, `day_type`,
+  `environment_name`, `environment_period_index`, `is_meter`, `type`,
+  `index_group`, `timestep_type`, `reporting_frequency`, `schedule_name`).
+  `wide = TRUE` pivots to EnergyPlus CSV style (`Date/Time` + `Key:Name [Units](Freq)`).
+- `year = NULL` picks the nearest year from 2017 backwards matching each run
+  period's start day-of-week (design days use 2017); `tz` defaults to `"UTC"`.
+- `day_type` is case-insensitive with trailing `"s"` stripped; `"SpecialDay"`
+  expands to `DesignDay + CustomDay + Holiday`, while `"NormalDay"` expands to
+  `Weekday + Weekend` only.
+- `period`: `Date` matches month + day (year ignored); `POSIXt` matches
+  month + day + hour + minute.
+- See `references/gotchas.md` #24 for the EnergyPlus `24:00:00` midnight shift.
+
+### `tabular_data()`
+
+```r
+# EplusSql also accepts case = "auto"; Group/Param accept which = NULL
+tabular_data(
+  report_name = NULL, report_for = NULL, table_name = NULL,
+  column_name = NULL, row_name = NULL,
+  wide = FALSE, string_value = !wide
+)
+```
+
+- All 5 filters are case-insensitive character vectors.
+- `wide = FALSE` returns a single long `data.table` with character `value`.
+- `wide = TRUE` returns a **named list** of wide `data.table`s named
+  `<report_name>.<report_for>.<table_name>` (with numeric coercion when
+  `string_value = FALSE` and ` [units]` suffixes on headers).
+
+## Error, RDD, and MDD files
+
+```r
+read_err(path)                                         # keeps "Info" rows (unlike job$errors())
+read_rdd(path); read_mdd(path)
+rdd_to_load(rdd, key_value, reporting_frequency)       # -> Output:Variable load table
+mdd_to_load(mdd, reporting_frequency,
+            class = c("Output:Meter", "Output:Meter:MeterFileOnly",
+                      "Output:Meter:Cumulative", "Output:Meter:Cumulative:MeterFileOnly"))
+```
+
+- Check `attr(err, "successful")` / `attr(err, "terminated")`, or print with
+  `print(err, brief = TRUE)`.
+- Omitting `key_value` / `reporting_frequency` in `rdd_to_load()` /
+  `mdd_to_load()` uses matching columns in `rdd`/`mdd` if present, else `"*"`
+  and `"Timestep"`. Valid frequencies (case-insensitive): `"Detailed"`,
+  `"Timestep"`, `"Hourly"`, `"Daily"`, `"Monthly"`, `"RunPeriod"`,
+  `"Environment"`, `"Annual"`.
+
+## Saving and restoring jobs (`save_job`, `read_job`)
+
+```r
+save_job(x, path = NULL, overwrite = FALSE, relative = TRUE, hash = TRUE)
+read_job(path, validate = TRUE, verify = c("warn", "error", "ignore"))
+```
+
+- Works on `EplusJob`, `EplusGroupJob`, and `ParametricJob`. Writes a
+  schema-validated JSON manifest (`eplusr-job.json` / `eplusr-group-job.json` /
+  `eplusr-parametric-job.json` when `path = NULL`) plus snapshots under
+  `<stem>_files/model_store/` and file checksums (SHA-256 / MD5).
+- Collect background runs with `$status()` before calling `save_job()`.
+- `read_job()` re-initializes `data.table`s automatically (no `reload()` needed).
+  `$apply_measure()` closures are not serialized (`replayable = FALSE`);
+  restored jobs use their stored snapshots and case tables.

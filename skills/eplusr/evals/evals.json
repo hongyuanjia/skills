@@ -1,0 +1,80 @@
+{
+  "skill_name": "eplusr",
+  "notes": "Evals 0, 1, and 4 (helper portion) run without an EnergyPlus installation using extdata/1ZoneUncontrolled.idf (with cached or auto-downloaded IDDs). Evals 2 and 3 use bundled EnergyPlus example and weather files (path_eplus_example / path_eplus_weather) and require a local EnergyPlus installation plus install_duckdb_sqlite().",
+  "evals": [
+    {
+      "id": 0,
+      "name": "idf-batch-edit-and-schedule",
+      "prompt": "Using the bundled 1ZoneUncontrolled.idf shipped with eplusr (system.file('extdata/1ZoneUncontrolled.idf', package = 'eplusr')), write an R script `edit_model.R` that: (1) loads the model and clones it so the original stays unchanged, (2) scales the Thickness of all Material objects by 1.25x in a single batch call, (3) resets Thermal_Absorptance on the first Material back to its IDD default, (4) creates a new Schedule:Compact named 'Office_Occ' with type limits 'Fraction' (0.0 until 08:00, 1.0 until 18:00, 0.0 until 24:00 on weekdays/summer design days, and 0.0 all other days) and extracts its hourly profile, and (5) validates the modified model and saves it to a temp file. Run the script and print the validation result and head of the schedule profile.",
+      "expected_output": "Uses idf$clone() before editing, idf$set(Material := list(Thickness = ~ . * 1.25)) or idf$Material$set(Thickness = ~ . * 1.25) rather than a per-object loop, uses NULL (not NA) with .default = TRUE to reset Thermal_Absorptance, creates the schedule with schedule_compact(mod, 'Office_Occ', new = TRUE) (not hand-crafted raw strings), calls $extract(timestep = '1 hour'), validates with $is_valid()/$validate(), and saves with overwrite = TRUE.",
+      "files": [],
+      "expectations": [
+        "Clones the Idf with $clone() before mutating so the original object is untouched",
+        "Scales all Material thicknesses in a single batch call using := or IdfObjects$set() with a formula or function updater rather than a for/lapply loop over objects",
+        "Resets Thermal_Absorptance using NULL (not NA) via $set() so IDD default (.default = TRUE) is applied",
+        "Creates and edits 'Office_Occ' using schedule_compact(..., new = TRUE), $type_limits(), $set(), and $extract(timestep = '1 hour')",
+        "Checks model validity with $validate() or $is_valid() and saves to a new file with overwrite = TRUE",
+        "Does not silently mutate global eplusr_option() settings"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "geometry-audit-and-pure-r-transition",
+      "prompt": "Using eplusr's bundled 1ZoneUncontrolled.idf, write an R script `geom_upgrade.R` that: (1) extracts both gross and net surface areas and azimuths via IdfGeometry, summarizes total wall and roof area by orientation (North/East/South/West), and (2) upgrades the v8.8 IDF to v26.2 without requiring EnergyPlus's Fortran VersionUpdater and without mutating the original v8.8 Idf object. Print the orientation summary and confirm both the original and upgraded versions.",
+      "expected_output": "Uses idf$geometry(), calls $area(net = FALSE) for gross and $area(net = TRUE) for net (not inverted), joins $azimuth() by id, and uses pure-R transition(idf, ver = '26.2', save = FALSE) (not version_updater) verifying idf$version() remains 8.8 while upgraded$version() is 26.2.",
+      "files": [],
+      "expectations": [
+        "Uses idf$geometry() with $area(net = FALSE) for gross area and $area(net = TRUE) for net area",
+        "Joins $azimuth() onto $area() by surface id rather than row position alone",
+        "Upgrades the IDF with pure-R transition(idf, ver = '26.2') rather than version_updater()",
+        "Confirms the original Idf stays at v8.8 and the upgraded Idf is v26.2",
+        "Does not pass an unsaved modified Idf into transition()"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "parametric-multi-climate-sweep",
+      "prompt": "I have EnergyPlus installed (check avail_eplus() and use the latest installed version). Using its bundled 5ZoneAirCooled.idf and two bundled weather files (Chicago and San Francisco), write an R script `param_study.R` that runs a parametric study varying Lights power across 3 levels (either Lighting_Level = c(600, 900, 1200) via $param() with cases renamed to led/mid/base, or switching Design_Level_Calculation_Method to 'Watts/Area' and sweeping LPD = c(6, 9, 12) via $apply_measure()) across both climates using ParametricJob, checks for simulation errors, extracts annual Run Period Zone Air Temperature (excluding sizing/design days) via DuckDB SQLite, and builds a merged summary table joining run-case parameters + climate onto Total Site Energy per building area from tabular_data().",
+      "expected_output": "Uses param_job(); if using $param(), passes a 1-element parameter name to .names (not 3 case names) and names cases with .case_names = c('led', 'mid', 'base') (or renames with $models(names = ...)), or uses $apply_measure(..., .names = c('led', 'mid', 'base')) returning idf without calling $save() inside; configures both climates via $weathers(); inspects $errors(); filters $report_data() using name = 'Zone Air Temperature' + environment_name or day_type (noting install_duckdb_sqlite()); extracts wide $tabular_data() indexing into the returned list ([[1L]]); and merges param$cases('run') by index/case.",
+      "files": [],
+      "expectations": [
+        "Uses param_job() with $param(..., .names = ..., .case_names = c('led', 'mid', 'base')) (or $param() + $models(names = ...), passing parameter names—not case names—to .names) OR $apply_measure(..., .names = c('led', 'mid', 'base')) returning Idf without calling $save() inside",
+        "Handles 5ZoneAirCooled.idf Lights properly (sweeps Lighting_Level, or sets Design_Level_Calculation_Method = 'Watts/Area' when setting 'Watts per Floor Area')",
+        "Configures both climates using $weathers() rather than creating two separate ParametricJobs",
+        "Checks simulation errors via $errors() and notes/ensures install_duckdb_sqlite() for SQL extraction",
+        "Filters $report_data() directly via SQL arguments (querying 'Zone Air Temperature' or adding 'Zone Mean Air Temperature' first, plus environment_name/day_type to exclude design days)",
+        "Handles tabular_data(wide = TRUE) returning a named list of data.tables (extracting with [[1L]] or by report key) and merges param$cases('run') by index and/or case"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "epw-qaqc-and-warming-scenario",
+      "prompt": "Write an R script `epw_warming.R` that loads a bundled EnergyPlus EPW file with eplusr, audits abnormal dry-bulb temperature and relative humidity records, fills both missing and out-of-range values using EnergyPlus weather rules, shifts dry-bulb temperature by +2.0 C, updates comment2 to record the change, and saves the modified file as a new .epw in tempdir().",
+      "expected_output": "Uses read_epw(), calls $abnormal_data(..., type = 'both') (NOT 'all'), calls $fill_abnormal(missing = TRUE, out_of_range = TRUE) (explicitly TRUE since defaults are FALSE), edits data via $data(update = TRUE) -> $set(dt), updates $comment2(), and saves to a .epw filename with overwrite = TRUE.",
+      "files": [],
+      "expectations": [
+        "Passes type = 'both' (not 'all') to $abnormal_data()",
+        "Explicitly passes missing = TRUE and out_of_range = TRUE to $fill_abnormal()",
+        "Extracts data with $data(), modifies dry_bulb_temperature, and writes back with $set()",
+        "Updates header metadata with $comment2() and saves to a path ending in .epw with overwrite = TRUE",
+        "Clones the Epw before mutating if keeping the original reference intact"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "package-helper-and-api-plugin",
+      "prompt": "I am writing an R package that depends on eplusr. Please write: (1) a package-safe function `scale_envelope_thickness(idf, factor)` that scales Thickness on all Material objects without mutating the caller's Idf or leaking global eplusr options, and (2) an `eplus_plugin()` definition for EnergyPlus 26.2 that tracks a 24-step rolling average of 'Zone Mean Air Temperature' for 'ZONE ONE' using eplusr's trend API and stores the latest average in `plugin$data$avg_temp`. Flag any critical runtime gotchas.",
+      "expected_output": "Helper clones idf with idf$clone(), wraps edits in eplusr::with_silent() (or with_option()) instead of calling eplusr_option() globally, uses batch $set(Material := list(Thickness = ~ . * factor)), and returns the cloned Idf. Plugin uses eplus_plugin(hooks = list(initialize = ..., end_zone_timestep_after_zone_reporting = ...), trends = list(...)) with hook names omitting 'callback_', guards get_trend_average() with a step counter (since managed trends start empty, commit after end-zone hooks, and abort when count > valid_count), warns to keep rdyncall unloaded beforehand, and notes native get_trend_value() is disabled and export_eplus_plugin() rejects trends.",
+      "files": [],
+      "expectations": [
+        "scale_envelope_thickness() clones the input Idf via $clone() so the caller's object is not mutated in place",
+        "Uses with_silent() or with_option() instead of mutating eplusr_option() globally",
+        "Uses batch $set(Material := list(Thickness = ~ . * factor)) (or IdfObjects$set())",
+        "Defines eplus_plugin() with hook names omitting the 'callback_' prefix (e.g. initialize, end_zone_timestep_after_zone_reporting)",
+        "Declares a managed trend via trends = list(...) and guards get_trend_average() with a step counter so early steps do not abort when count > valid_count",
+        "Explicitly warns to keep rdyncall unloaded before using eplus_api()/eplus_session()/backend='api'",
+        "Notes that native get_trend_value() stays disabled and/or that export_eplus_plugin() does not support managed trends"
+      ]
+    }
+  ]
+}

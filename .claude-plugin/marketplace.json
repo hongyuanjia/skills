@@ -1,0 +1,29 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "hongyuanjia-skills",
+  "owner": {
+    "name": "Hongyuan Jia",
+    "email": "hongyuanjia@cqust.edu.cn"
+  },
+  "metadata": {
+    "description": "Agent skills for EnergyPlus building energy modeling and R packages by Hongyuan Jia",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "eplusr",
+      "description": "Expert guidance for the eplusr R package (v0.18+): IDF/IDD editing, EPW weather QA/QC, single/group/parametric EnergyPlus simulations, DuckDB SQLite outputs, Schedule:Compact, 3D geometry, version transition, and the experimental EnergyPlus C-library API, live control sessions, and R plugins.",
+      "author": {
+        "name": "Hongyuan Jia",
+        "email": "hongyuanjia@cqust.edu.cn"
+      },
+      "homepage": "https://hongyuanjia.github.io/eplusr/",
+      "category": "development",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/eplusr"
+      ]
+    }
+  ]
+}
