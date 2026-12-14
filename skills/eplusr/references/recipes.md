@@ -140,9 +140,10 @@ param$weathers(
   names = c("chicago", "sf")
 )
 
-param$run(dir = file.path(tempdir(), "param_out"))
+param$run(dir = file.path(tempdir(), "param_out"), output = "minimal")
 
-# Persist completed study with checksums for later analysis
+# Persist completed study with checksums (add snapshot = FALSE, root = ... when
+# referencing existing on-disk models across a project directory)
 save_job(param, file.path(tempdir(), "param_out", "study.json"), overwrite = TRUE)
 
 # Join run-case metadata (parameters + climate) onto EUI results

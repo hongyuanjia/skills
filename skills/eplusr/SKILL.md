@@ -25,9 +25,11 @@ Target version is **0.18.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
   `save_job()`/`read_job()`, `units` in `Suggests`.
 - **>= 0.18.0**: DuckDB SQLite backend (`install_duckdb_sqlite()`), `$drop()`,
   `$reorder()`, `TRUE`/`FALSE` aliases for Yes/No choice fields, `IdfObjects`
-  lazy collections (dev/0.18.0.9000+), and experimental `eplus_api()` /
-  `eplus_session()` / `eplus_plugin()` / `export_eplus_plugin()` with
-  `backend = "api"` (dev/0.18.0.9000+).
+  lazy collections (dev/0.18.0.9000+), `EPLUSR_*` cross-process discovery env
+  vars, simulation `output` profiles (`"default"`/`"minimal"`/`"bare"`/custom),
+  `save_job(..., snapshot, root)` (dev/0.18.0.9000+), and experimental
+  `eplus_api()` / `eplus_session()` / `eplus_plugin()` / `export_eplus_plugin()`
+  with `backend = "api"` (dev/0.18.0.9000+).
 
 ## Check environment and scope options
 
@@ -35,7 +37,10 @@ Target version is **0.18.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
    only the IDD (from installed EnergyPlus or `use_idd(ver, download = "auto")`).
    Running simulations needs an EnergyPlus version matching `idf$version()`.
    Check with `avail_eplus()` (or register via `locate_eplus(dirs = ...)` /
-   `use_eplus(path)`).
+   `use_eplus(path)`). For reproducible or multi-process (`callr`) setups,
+   configure `EPLUSR_EPLUS_DIRS`, `EPLUSR_CACHE_DIR`, `EPLUSR_STRICT`, and
+   `EPLUSR_EPLUS_VERSIONS` (see `references/simulation-and-outputs.md` for the
+   4-tier discovery precedence).
 2. **DuckDB SQLite extension** — SQL output methods (`$report_data()`,
    `$tabular_data()`, `$read_table()`, `eplus_sql()`) require DuckDB's `sqlite`
    extension; install once per environment with `install_duckdb_sqlite()`.
@@ -125,7 +130,7 @@ eui  <- job$tabular_data(
 
 | Task | Function / Method |
 |---|---|
-| Install / discover / register EnergyPlus | `install_eplus()`, `download_eplus()`, `avail_eplus()`, `locate_eplus()`, `use_eplus()`, `eplus_config()` |
+| Install / discover / register EnergyPlus | `install_eplus()`, `download_eplus()`, `avail_eplus()`, `locate_eplus()`, `use_eplus()`, `eplus_config()`, `EPLUSR_*` env vars |
 | Locate bundled E+ examples / weather / datasets | `path_eplus_example()`, `path_eplus_weather()`, `path_eplus_dataset()` |
 | Load or inspect an IDD schema | `use_idd()`, `download_idd()`, `avail_idd()`, `idd_object()`, `idf$definition()` |
 | Read or create an IDF | `read_idf()`, `empty_idf()`, `read_idfeditor_copy()` |
@@ -137,9 +142,9 @@ eui  <- job$tabular_data(
 | Table round-trip editing | `idf$to_table()` -> edit -> `idf$update()`, or `dt_to_load()` -> `idf$load()` |
 | Validate model / customize checks | `idf$validate()`, `idf$is_valid()`, `custom_validate()`, `level_checks()`, `without_checking()` |
 | Save IDF | `idf$save(path, overwrite = TRUE, copy_external = TRUE)` |
-| Run single, group, or low-level simulations | `idf$run()`, `eplus_job()`, `group_job()`, `run_idf()`, `run_multi()`, `energyplus()` |
+| Run single, group, or low-level simulations | `idf$run()`, `eplus_job()`, `group_job()`, `run_idf()`, `run_multi()`, `energyplus()` (with `output` profiles & `backend`) |
 | Run parametric + multi-climate sweeps | `param_job()` -> `$param()` / `$apply_measure()` -> `$weathers()` -> `$run()` |
-| Save / restore completed jobs | `save_job()`, `read_job()`; after `readRDS()` call `reload()` |
+| Save / restore completed jobs | `save_job(..., snapshot, root)`, `read_job(..., verify)`; after `readRDS()` call `reload()` |
 | Inspect errors / RDD / MDD & add outputs | `job$errors()`, `read_err()`, `job$read_rdd()`, `rdd_to_load()`, `mdd_to_load()` |
 | Query `.sql` time-series & tabular outputs | `job$report_data_dict()`, `job$report_data()`, `job$tabular_data()`, `eplus_sql()`, `install_duckdb_sqlite()` |
 | Download / read / clean / edit EPW weather | `download_weather()`, `read_epw()`, `epw$data()`, `epw$abnormal_data()`, `epw$fill_abnormal()`, `epw$set()`, `epw$save()` |
@@ -184,10 +189,12 @@ Load only the reference matching your task:
 - **`references/idf-and-idd.md`** — `Idd`/`IddObject`/`Idf`/`IdfObject`/`IdfObjects`
   querying, relations, `$`/`[[`/`[` dispatch, editing syntax, `$drop()`,
   `$reorder()`, table round-trips, validation, and saving.
-- **`references/simulation-and-outputs.md`** — EnergyPlus install/discovery,
-  `EplusJob`, `EplusGroupJob`, `run_idf()`/`run_multi()`/`energyplus()`,
-  DuckDB SQLite setup, `$report_data()` & `$tabular_data()`, `.err`/`.rdd`/`.mdd`,
-  and `save_job()`/`read_job()`.
+- **`references/simulation-and-outputs.md`** — EnergyPlus install/discovery
+  (`EPLUSR_*` env vars, 4-tier precedence, strict mode & allowlist), `EplusJob`,
+  `EplusGroupJob`, `run_idf()`/`run_multi()`/`energyplus()`, `output` profiles
+  (`"default"`/`"minimal"`/`"bare"`/custom), DuckDB SQLite setup,
+  `$report_data()` & `$tabular_data()`, `.err`/`.rdd`/`.mdd`, and
+  `save_job(..., snapshot, root)`/`read_job()`.
 - **`references/parametric.md`** — `ParametricJob`: `$param()` (Seed-Delta
   patching + parameter `.names` & `.case_names`), `$apply_measure()` (case
   `.names`), `$models()` & `$weathers()` (get & lightweight rename),
@@ -219,6 +226,11 @@ Load only the reference matching your task:
   and `cache_idd = TRUE` at the top of batch scripts.
 - Push variable and time filters into `$report_data()` / `$tabular_data()` so
   DuckDB filters inside SQLite rather than loading full tables into R.
+- Pass `output = "minimal"` (`.sql`, `.err`, `.rdd`, `.mdd`) or `"bare"`
+  (`.sql`, `.err`) to `$run()` / `run_idf()` / `run_multi()` in batch studies
+  to skip `ReadVarsESO`/`HVAC_Diagram` and avoid moving unwanted output files;
+  use `save_job(..., snapshot = FALSE, root = ...)` when external workflows
+  already track on-disk models.
 
 For full manuals and worked articles, see `help(package = "eplusr")` and
 `vignette(package = "eplusr")`.

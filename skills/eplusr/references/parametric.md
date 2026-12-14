@@ -128,7 +128,8 @@ param$weathers(names = c("sf", "golden"))   # lightweight weather rename in plac
 param$save(dir = NULL, separate = TRUE, copy_external = FALSE)
 param$run(
   dir = NULL, wait = TRUE, force = FALSE, copy_external = FALSE,
-  echo = wait, separate = TRUE, readvars = TRUE, backend = "cli"
+  echo = wait, separate = TRUE, readvars = TRUE, backend = "cli",
+  output = "default"
 )
 ```
 
@@ -143,7 +144,10 @@ param$run(
 - Keep `separate = TRUE` (default) whenever `copy_external = TRUE` (`$save()`
   forces `copy_external = FALSE` when `separate = FALSE`).
 - Avoid materializing `$models()` unnecessarily on hundreds of cases — `$run()`
-  streams directly from `JobModelStore`.
+  streams directly from `JobModelStore`. Pass `output = "minimal"` (`.sql`,
+  `.err`, `.rdd`, `.mdd`) or `"bare"` (`.sql`, `.err`) on large sweeps to keep
+  disk usage down and skip `ReadVarsESO`/`HVAC_Diagram` by default (see
+  `references/simulation-and-outputs.md`).
 
 ## Collecting and merging outputs
 
@@ -163,4 +167,7 @@ merged <- merge(cases, eui, by = c("index", "case"))
 ```
 
 Persist large completed studies with `save_job(param, "study.json")` and reload
-later with `read_job("study.json")`.
+later with `read_job("study.json")`. Pass `snapshot = FALSE` (after cases are
+materialized/run on disk) to skip `<stem>_files/model_store/`, and
+`root = project_dir` when `relative = TRUE` to encode portable paths relative
+to a project root (see `references/simulation-and-outputs.md`).

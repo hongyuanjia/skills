@@ -24,6 +24,10 @@ idd_object(parent, class)                            # -> IddObject
 ```
 
 - `encoding = "Latin-1"` is applied automatically for IDD `<= "8.3"`.
+- `use_idd()` discovery and `cache_idd = TRUE` honor `EPLUSR_CACHE_DIR`
+  (`<cache>/idd`) and the active EnergyPlus discovery rules (`EPLUSR_EPLUS_DIRS`,
+  `EPLUSR_STRICT`, `EPLUSR_EPLUS_VERSIONS`; see
+  `references/simulation-and-outputs.md`).
 - `Idd` and `IddObject` are `cloneable = FALSE`.
 - Key `Idd` families (`?Idd` for full list):
   - Metadata: `$version()`, `$build()`, `$path()`, `$group_name()`,
@@ -227,8 +231,9 @@ level_checks(level = eplusr_option("validate_level"))
   `with_option(opts, expr)`, `with_silent(expr)`, `with_verbose(expr)`,
   `without_checking(expr)` (replaces deprecated `with_speed()`).
 - Global options: `verbose_info`, `validate_level`, `view_in_ip`,
-  `save_format` (`"asis"`/`"sorted"`/`"new_top"`/`"new_bot"`), `cache_idd`,
-  `num_parallel`.
+  `save_format` (`"asis"`/`"sorted"`/`"new_top"`/`"new_bot"`), `cache_idd`
+  (stores parsed IDD RDS files under `EPLUSR_CACHE_DIR` or
+  `tools::R_user_dir("eplusr", "cache")`), `num_parallel`.
 
 ## Saving and external file dependencies
 

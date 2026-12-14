@@ -52,4 +52,6 @@ new_idf$save("upgraded_v262.idf", overwrite = TRUE)
 - Downgrading (`ver < idf$version()[, 1:2]`) aborts. Patch numbers are ignored
   (only `major.minor` is compared).
 - `version_updater()` automatically skips EnergyPlus `9.0` when another version
-  is installed (upstream `FenestrationSurface:Detailed` transition bug).
+  is installed (upstream `FenestrationSurface:Detailed` transition bug), and
+  honors active EnergyPlus discovery rules (`EPLUSR_EPLUS_DIRS`,
+  `EPLUSR_CACHE_DIR`, `EPLUSR_STRICT`, `EPLUSR_EPLUS_VERSIONS`).

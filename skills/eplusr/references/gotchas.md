@@ -150,54 +150,78 @@ existing parametric models stale until `$param()` or `$apply_measure()` is rerun
 **22. `save_job()` requires finished, collected jobs.**
 After `wait = FALSE`, call `job$status()` once finished before `save_job()`.
 
+**23. `EPLUSR_EPLUS_VERSIONS` requires exact `major.minor.patch` strings, and `EPLUSR_STRICT=true` hides default installs.**
+Partial versions such as `"25.1"` abort (`eplusr_error_invalid_eplus_versions`);
+pass exact strings (e.g. `"24.2.0,25.1.0"`). Disallowed versions abort with
+`eplusr_error_eplus_version_not_allowed` across discovery, `install_eplus()` /
+`download_eplus()` / `uninstall_eplus()`, and `callr` workers (while
+`is_avail_eplus()` returns `FALSE`). Prefer absolute paths in
+`EPLUSR_EPLUS_DIRS` and `EPLUSR_CACHE_DIR`.
+
+**24. Non-default `output` profiles separate `readvars` execution from file retention and enforce latest-run inventory checks.**
+`output = "minimal"` (`.sql`, `.err`, `.rdd`, `.mdd`) and `"bare"` (`.sql`,
+`.err`) skip `ReadVarsESO` and `HVAC_Diagram` by default. Passing
+`readvars = TRUE` with `output = "minimal"` runs `ReadVarsESO` without keeping
+CSVs unless `"csv"`/`"variable"`/`"meter"` is also in `output`. Strict readers
+(`$report_data()`, `$errors()`, `$locate_output(strict = TRUE)`) reject stale
+files left in `output_dir` from earlier runs when omitted from the latest
+profile.
+
+**25. `save_job(..., snapshot = FALSE)` requires verified persistent on-disk models.**
+Unmaterialized parametric cases or jobs whose active models only live in
+package-managed temporary stores abort with
+`eplusr_error_job_json_snapshot_required`. Jobs restored from `hash = FALSE`
+manifests lack cryptographic model signatures and must complete a fresh
+successful `$run()` before re-saving with `snapshot = FALSE`.
+
 ## SQLite / DuckDB and `report_data()` / `tabular_data()`
 
-**23. SQL reads require `install_duckdb_sqlite()` once per environment.**
+**26. SQL reads require `install_duckdb_sqlite()` once per environment.**
 
-**24. `report_data()` includes sizing/design days and shifts `24:00:00` to next day `00:00:00`.**
+**27. `report_data()` includes sizing/design days and shifts `24:00:00` to next day `00:00:00`.**
 Filter with `environment_name` or `day_type`, and use `all = TRUE` +
 EnergyPlus's `day_type`/`month`/`day`/`hour` columns instead of `weekdays(datetime)`.
 Note `day_type = "NormalDay"` matches `Weekday + Weekend` only (excludes `Holiday`).
 
-**25. `tabular_data(wide = TRUE)` returns a named *list* of `data.table`s.**
+**28. `tabular_data(wide = TRUE)` returns a named *list* of `data.table`s.**
 Extract with `[[1L]]` or by `<report_name>.<report_for>.<table_name>`. Long
 format (`wide = FALSE`) always returns character `value`.
 
 ## Weather files (`Epw`)
 
-**26. `Epw$abnormal_data(type = "all")` errors — pass `type = "both"`.**
+**29. `Epw$abnormal_data(type = "all")` errors — pass `type = "both"`.**
 
-**27. `Epw$make_na()` and `Epw$fill_abnormal()` default to `FALSE, FALSE`.**
+**30. `Epw$make_na()` and `Epw$fill_abnormal()` default to `FALSE, FALSE`.**
 ```r
 epw$fill_abnormal()                                    # NO-OP!
 epw$fill_abnormal(missing = TRUE, out_of_range = TRUE) # actually fills
 ```
 
-**28. `Epw$save()` requires a `.epw` extension; `Epw$add_unit()` needs optional `units`.**
+**31. `Epw$save()` requires a `.epw` extension; `Epw$add_unit()` needs optional `units`.**
 
 ## Schedules, geometry, viewer, and transition
 
-**29. Reversed argument order: `schedule_compact(parent, name)` vs `IdfScheduleCompact$new(object, parent)`.**
+**32. Reversed argument order: `schedule_compact(parent, name)` vs `IdfScheduleCompact$new(object, parent)`.**
 
-**30. `Schedule:Compact$extract(timestep = ...)` rejects `"sec"`/`"secs"` strings (even `"60 secs"`).**
+**33. `Schedule:Compact$extract(timestep = ...)` rejects `"sec"`/`"secs"` strings (even `"60 secs"`).**
 Use minute or hour strings (`"15 mins"`, `"1 hour"`) or `"auto"`.
 
-**31. `IdfGeometry$area(net = FALSE)` returns gross area; `net = TRUE` returns net area.**
+**34. `IdfGeometry$area(net = FALSE)` returns gross area; `net = TRUE` returns net area.**
 (Roxygen text is swapped; implementation is correct.)
 
-**32. Swapped argument order: `transition(idf, ver, keep_all, save, dir)` vs `version_updater(idf, ver, dir, keep_all)`.**
+**35. Swapped argument order: `transition(idf, ver, keep_all, save, dir)` vs `version_updater(idf, ver, dir, keep_all)`.**
 
-**33. `IdfViewer$show()` currently ignores `space` and `width`; headless snapshots need `webshot = TRUE`.**
+**36. `IdfViewer$show()` currently ignores `space` and `width`; headless snapshots need `webshot = TRUE`.**
 Filter by `zone` or `surface`; under `rgl::rgl.useNULL()`, export PNG with
 `webshot = TRUE` (`webshot2` + `chromote` + Chrome).
 
 ## EnergyPlus library API, sessions, and plugins
 
-**34. Keep `rdyncall` unloaded before calling `eplus_api()` / `eplus_session()` / `backend = "api"`.**
+**37. Keep `rdyncall` unloaded before calling `eplus_api()` / `eplus_session()` / `backend = "api"`.**
 eplusr verifies `rdyncall` in an isolated subprocess and aborts if already
 loaded unchecked.
 
-**35. `sess$step()` takes a named numeric vector; in `sess$predict()`, lists must have `length == horizon` (use a bare named numeric vector or `NULL` for constant-action shorthand).**
+**38. `sess$step()` takes a named numeric vector; in `sess$predict()`, lists must have `length == horizon` (use a bare named numeric vector or `NULL` for constant-action shorthand).**
 ```r
 sess$step(action = list(cool_sp = 23))                               # ERROR!
 sess$step(action = c(cool_sp = 23))                                  # OK
@@ -206,11 +230,11 @@ sess$predict(branches = list(b = c(cool_sp = 23)), horizon = 8L)     # OK (const
 sess$predict(branches = list(hold = NULL), horizon = 8L)             # OK (hold prior action for 8 steps)
 ```
 
-**36. `eplus_plugin()` managed trends start empty and commit *after* `end_zone_timestep_after_zone_reporting`.**
+**39. `eplus_plugin()` managed trends start empty and commit *after* `end_zone_timestep_after_zone_reporting`.**
 Calling `get_trend_average(state, h_tr, k)` before `k` steps have committed
 aborts (`count > valid_count`). Track a step counter in `plugin$data` and guard
 reads with `if (plugin$data$steps >= k)`.
 
-**37. Direct `eplus_api("9.4")` is rejected; `export_eplus_plugin()` only supports `26.1`–`26.2` and rejects `trends`.**
+**40. Direct `eplus_api("9.4")` is rejected; `export_eplus_plugin()` only supports `26.1`–`26.2` and rejects `trends`.**
 Run EnergyPlus 9.4 through `backend = "api"`, `eplus_plugin()`, or
 `eplus_session()`. Declare output variables in the IDF for exported plugins.
