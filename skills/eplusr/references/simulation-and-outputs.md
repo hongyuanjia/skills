@@ -79,6 +79,15 @@ clean_wd(path)
   before downloading (guarding existing installs even under `EPLUSR_STRICT`);
   logical flags are strictly validated across `install_eplus()`,
   `download_eplus()`, and `uninstall_eplus()`.
+- **Exact version parsing (`parse_eplus_ver()`, `is_eplus_ver(..., exact = TRUE)`)**:
+  - `parse_eplus_ver(ver)` validates, trims, and deduplicates a character or
+    `numeric_version` vector of exact `major.minor.patch` EnergyPlus versions
+    against known releases; aborts with `eplusr_error_invalid_eplus_versions`
+    on 2-part versions (`"25.1"`), numerics (`25.1`), unknown releases
+    (`"999.0.0"`), `NA`, empty vectors, or wrong types.
+  - `is_eplus_ver(ver, strict = FALSE, exact = TRUE)` returns `TRUE` only for
+    exact `major.minor.patch` character or `numeric_version` inputs matching
+    known releases (`FALSE` for numerics, 2-part strings, etc.).
 - **Global portable cache (`install_eplus(..., cache = TRUE)`, `eplus_cache()`)**:
   - `cache = FALSE` sits **after `...`** in `install_eplus()` (and in internal
     `install_eplus_from_file(..., cache = FALSE, force = FALSE)`) to preserve
