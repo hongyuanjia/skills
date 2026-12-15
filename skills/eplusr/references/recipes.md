@@ -14,6 +14,7 @@ geometry, schedules, version upgrades, live control, and package-backend usage.
 - [8. Upgrade a legacy IDF across EnergyPlus versions (`transition`)](#8-upgrade-a-legacy-idf-across-energyplus-versions-transition)
 - [9. Live MPC lookahead control with `eplus_session()` + `$predict()`](#9-live-mpc-lookahead-control-with-eplus_session--predict)
 - [10. Using `eplusr` cleanly inside another R package](#10-using-eplusr-cleanly-inside-another-r-package)
+- [11. Pin, cache, and export EnergyPlus for reproducible projects / CI](#11-pin-cache-and-export-energyplus-for-reproducible-projects--ci)
 
 ## 1. Audit, batch-modify via table, validate, and save an IDF
 
@@ -265,7 +266,8 @@ obs <- sess$step(action = c(cool_sp = 23), n = 1L)
 - Clone caller-supplied `Idf` / `Epw` objects before mutating unless in-place
   mutation is explicitly documented.
 - Check `is_avail_eplus(ver)` before launching simulations and guide users to
-  `install_eplus()` / `use_eplus()` when absent.
+  `install_eplus(..., cache = TRUE)` / `sync_eplus()` / `use_eplus()` when
+  absent.
 - Keep `rdyncall`, `rgl`, `decido`, and `units` in `Suggests` unless strictly
   required.
 
@@ -277,4 +279,43 @@ scale_material_thickness <- function(idf, factor) {
   })
   out
 }
+```
+
+## 11. Pin, cache, and export EnergyPlus for reproducible projects / CI
+
+Create a `.eplus-version` file at the project root (one exact
+`major.minor.patch` per line; blank lines and `#` comments ignored):
+
+```text
+# .eplus-version
+25.1.0
+```
+
+Then synchronize in R (searches upward from `path = "."`, resolves Tiers 1–3
+without Tier 4 defaults, installs missing versions into `eplus_cache("dir")`,
+and locks `EPLUSR_STRICT`, `EPLUSR_EPLUS_VERSIONS`, and `EPLUSR_EPLUS_DIRS` for
+child `callr` workers):
+
+```r
+library(eplusr)
+
+# Install missing pinned version(s) into global cache and lock strict discovery
+sync_eplus()
+
+# Inspect cached versions or prune unused ones
+eplus_cache("list")
+# eplus_cache("clean", "24.2.0")
+
+# In CI / production pipelines: fail fast instead of downloading
+# sync_eplus(install = FALSE, strict = TRUE)
+
+# Export a slimmed standalone copy for Docker / offline archives without
+# modifying the source or global cache (strip = NULL exports a full copy).
+# Only include "python_stdlib" after verifying models do not use
+# PythonPlugin:* objects or eplus_plugin().
+export_eplus(
+  ver   = "25.1.0",
+  dir   = file.path(tempdir(), "ep_slim", "EnergyPlus-25-1-0"),
+  strip = c("docs", "examples", "weather", "datasets", "gui")
+)
 ```

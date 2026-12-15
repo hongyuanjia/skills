@@ -158,7 +158,33 @@ pass exact strings (e.g. `"24.2.0,25.1.0"`). Disallowed versions abort with
 `is_avail_eplus()` returns `FALSE`). Prefer absolute paths in
 `EPLUSR_EPLUS_DIRS` and `EPLUSR_CACHE_DIR`.
 
-**24. Non-default `output` profiles separate `readvars` execution from file retention and enforce latest-run inventory checks.**
+**24. `install_eplus(..., cache = TRUE)` requires passing `cache` by name and rejects non-`NULL` `dir`.**
+`cache = FALSE` is placed after `...` to preserve v0.18.0 positional
+compatibility (likewise in internal `install_eplus_from_file(..., cache = FALSE, force = FALSE)`).
+```r
+install_eplus("25.1.0", FALSE, NULL, FALSE, TRUE, TRUE)        # WRONG: 6th arg goes to `...`!
+install_eplus("25.1.0", cache = TRUE)                          # OK (implies portable = TRUE, local = TRUE; E+ >= 8.8)
+install_eplus("25.1.0", dir = "~/ep", cache = TRUE)            # ERROR: `dir` must be NULL with `cache = TRUE`
+```
+
+**25. `sync_eplus()` enforces exact `major.minor.patch`, checks set equality with `.eplus-version`, and skips Tier 4 defaults.**
+Partial versions (e.g. `"25.1"`) abort; if both `ver` and an upward-discovered
+`.eplus-version` exist, they must declare the exact same set of versions
+(`eplusr_error_eplus_version_mismatch`). Resolution checks Tiers 1–3 only
+(explicit, `EPLUSR_EPLUS_DIRS`/`eplusr.eplus_dirs`, global cache) without
+falling back to Tier 4 system defaults, installing missing versions into the
+cache when `install = TRUE` (or aborting with `eplusr_error_sync_eplus_missing`
+when `install = FALSE`).
+
+**26. `export_eplus()` never mutates the source/cache, and `"python_stdlib"` disables `PythonPlugin:*` and `eplus_plugin()`.**
+`dir` must not overlap the source installation or `eplus_cache("dir")`; pass
+`strip = NULL` (or `character()`) for a full copy. Because `export_eplus()`
+does not inspect simulation models, callers must verify their models do not use
+`PythonPlugin:*` objects or `eplus_plugin()` before adding `"python_stdlib"`
+(which removes `python_standard_lib/` & `python_lib/` while preserving
+`pyenergyplus/` and `libpython*`/`python*.dll`).
+
+**27. Non-default `output` profiles separate `readvars` execution from file retention and enforce latest-run inventory checks.**
 `output = "minimal"` (`.sql`, `.err`, `.rdd`, `.mdd`) and `"bare"` (`.sql`,
 `.err`) skip `ReadVarsESO` and `HVAC_Diagram` by default. Passing
 `readvars = TRUE` with `output = "minimal"` runs `ReadVarsESO` without keeping
@@ -167,7 +193,7 @@ CSVs unless `"csv"`/`"variable"`/`"meter"` is also in `output`. Strict readers
 files left in `output_dir` from earlier runs when omitted from the latest
 profile.
 
-**25. `save_job(..., snapshot = FALSE)` requires verified persistent on-disk models.**
+**28. `save_job(..., snapshot = FALSE)` requires verified persistent on-disk models.**
 Unmaterialized parametric cases or jobs whose active models only live in
 package-managed temporary stores abort with
 `eplusr_error_job_json_snapshot_required`. Jobs restored from `hash = FALSE`
@@ -176,52 +202,52 @@ successful `$run()` before re-saving with `snapshot = FALSE`.
 
 ## SQLite / DuckDB and `report_data()` / `tabular_data()`
 
-**26. SQL reads require `install_duckdb_sqlite()` once per environment.**
+**29. SQL reads require `install_duckdb_sqlite()` once per environment.**
 
-**27. `report_data()` includes sizing/design days and shifts `24:00:00` to next day `00:00:00`.**
+**30. `report_data()` includes sizing/design days and shifts `24:00:00` to next day `00:00:00`.**
 Filter with `environment_name` or `day_type`, and use `all = TRUE` +
 EnergyPlus's `day_type`/`month`/`day`/`hour` columns instead of `weekdays(datetime)`.
 Note `day_type = "NormalDay"` matches `Weekday + Weekend` only (excludes `Holiday`).
 
-**28. `tabular_data(wide = TRUE)` returns a named *list* of `data.table`s.**
+**31. `tabular_data(wide = TRUE)` returns a named *list* of `data.table`s.**
 Extract with `[[1L]]` or by `<report_name>.<report_for>.<table_name>`. Long
 format (`wide = FALSE`) always returns character `value`.
 
 ## Weather files (`Epw`)
 
-**29. `Epw$abnormal_data(type = "all")` errors — pass `type = "both"`.**
+**32. `Epw$abnormal_data(type = "all")` errors — pass `type = "both"`.**
 
-**30. `Epw$make_na()` and `Epw$fill_abnormal()` default to `FALSE, FALSE`.**
+**33. `Epw$make_na()` and `Epw$fill_abnormal()` default to `FALSE, FALSE`.**
 ```r
 epw$fill_abnormal()                                    # NO-OP!
 epw$fill_abnormal(missing = TRUE, out_of_range = TRUE) # actually fills
 ```
 
-**31. `Epw$save()` requires a `.epw` extension; `Epw$add_unit()` needs optional `units`.**
+**34. `Epw$save()` requires a `.epw` extension; `Epw$add_unit()` needs optional `units`.**
 
 ## Schedules, geometry, viewer, and transition
 
-**32. Reversed argument order: `schedule_compact(parent, name)` vs `IdfScheduleCompact$new(object, parent)`.**
+**35. Reversed argument order: `schedule_compact(parent, name)` vs `IdfScheduleCompact$new(object, parent)`.**
 
-**33. `Schedule:Compact$extract(timestep = ...)` rejects `"sec"`/`"secs"` strings (even `"60 secs"`).**
+**36. `Schedule:Compact$extract(timestep = ...)` rejects `"sec"`/`"secs"` strings (even `"60 secs"`).**
 Use minute or hour strings (`"15 mins"`, `"1 hour"`) or `"auto"`.
 
-**34. `IdfGeometry$area(net = FALSE)` returns gross area; `net = TRUE` returns net area.**
+**37. `IdfGeometry$area(net = FALSE)` returns gross area; `net = TRUE` returns net area.**
 (Roxygen text is swapped; implementation is correct.)
 
-**35. Swapped argument order: `transition(idf, ver, keep_all, save, dir)` vs `version_updater(idf, ver, dir, keep_all)`.**
+**38. Swapped argument order: `transition(idf, ver, keep_all, save, dir)` vs `version_updater(idf, ver, dir, keep_all)`.**
 
-**36. `IdfViewer$show()` currently ignores `space` and `width`; headless snapshots need `webshot = TRUE`.**
+**39. `IdfViewer$show()` currently ignores `space` and `width`; headless snapshots need `webshot = TRUE`.**
 Filter by `zone` or `surface`; under `rgl::rgl.useNULL()`, export PNG with
 `webshot = TRUE` (`webshot2` + `chromote` + Chrome).
 
 ## EnergyPlus library API, sessions, and plugins
 
-**37. Keep `rdyncall` unloaded before calling `eplus_api()` / `eplus_session()` / `backend = "api"`.**
+**40. Keep `rdyncall` unloaded before calling `eplus_api()` / `eplus_session()` / `backend = "api"`.**
 eplusr verifies `rdyncall` in an isolated subprocess and aborts if already
 loaded unchecked.
 
-**38. `sess$step()` takes a named numeric vector; in `sess$predict()`, lists must have `length == horizon` (use a bare named numeric vector or `NULL` for constant-action shorthand).**
+**41. `sess$step()` takes a named numeric vector; in `sess$predict()`, lists must have `length == horizon` (use a bare named numeric vector or `NULL` for constant-action shorthand).**
 ```r
 sess$step(action = list(cool_sp = 23))                               # ERROR!
 sess$step(action = c(cool_sp = 23))                                  # OK
@@ -230,11 +256,11 @@ sess$predict(branches = list(b = c(cool_sp = 23)), horizon = 8L)     # OK (const
 sess$predict(branches = list(hold = NULL), horizon = 8L)             # OK (hold prior action for 8 steps)
 ```
 
-**39. `eplus_plugin()` managed trends start empty and commit *after* `end_zone_timestep_after_zone_reporting`.**
+**42. `eplus_plugin()` managed trends start empty and commit *after* `end_zone_timestep_after_zone_reporting`.**
 Calling `get_trend_average(state, h_tr, k)` before `k` steps have committed
 aborts (`count > valid_count`). Track a step counter in `plugin$data` and guard
 reads with `if (plugin$data$steps >= k)`.
 
-**40. Direct `eplus_api("9.4")` is rejected; `export_eplus_plugin()` only supports `26.1`–`26.2` and rejects `trends`.**
+**43. Direct `eplus_api("9.4")` is rejected; `export_eplus_plugin()` only supports `26.1`–`26.2` and rejects `trends`.**
 Run EnergyPlus 9.4 through `backend = "api"`, `eplus_plugin()`, or
 `eplus_session()`. Declare output variables in the IDF for exported plugins.

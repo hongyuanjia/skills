@@ -17,7 +17,8 @@ and persisting jobs (`save_job()`, `read_job()`).
 ## EnergyPlus installation and discovery
 
 ```r
-install_eplus(ver = "latest", local = FALSE, dir = NULL, force = FALSE, portable = FALSE, ...)
+install_eplus(ver = "latest", local = FALSE, dir = NULL, force = FALSE,
+              portable = FALSE, ..., cache = FALSE)    # cache is AFTER `...`
 uninstall_eplus(ver)
 download_eplus(ver = "latest", dir, portable = FALSE)  # dir has NO default
 use_eplus(eplus)                                       # version or install dir
@@ -25,6 +26,11 @@ eplus_config(ver)                                      # -> list(version, dir, e
 avail_eplus()                                          # -> sorted numeric_version or NULL
 locate_eplus(dirs = NULL)                              # also checks options(eplusr.eplus_dirs = ...)
 is_avail_eplus(ver)                                    # -> logical(1)
+
+eplus_cache(action = c("list", "dir", "clean"), ver = NULL)
+sync_eplus(path = ".", ver = NULL, install = TRUE, strict = TRUE)
+export_eplus(ver, dir, strip = c("docs", "examples", "weather", "datasets"),
+             overwrite = FALSE)
 ```
 
 Bundled asset paths and cleanup:
@@ -71,6 +77,63 @@ clean_wd(path)
   before downloading (guarding existing installs even under `EPLUSR_STRICT`);
   logical flags are strictly validated across `install_eplus()`,
   `download_eplus()`, and `uninstall_eplus()`.
+- **Global portable cache (`install_eplus(..., cache = TRUE)`, `eplus_cache()`)**:
+  - `cache = FALSE` sits **after `...`** in `install_eplus()` (and in internal
+    `install_eplus_from_file(..., cache = FALSE, force = FALSE)`) to preserve
+    v0.18.0 positional compatibility — always pass `cache = TRUE` by name.
+  - `install_eplus(..., cache = TRUE)` installs an intact official portable
+    archive into `file.path(eplus_cache("dir"), "EnergyPlus-X-Y-Z")` (requires
+    EnergyPlus `>= 8.8`, implies `portable = TRUE` and `local = TRUE`, and
+    rejects a non-`NULL` `dir`). When `force = FALSE`, installation is skipped
+    only if that exact version is already present in the cache (or the target
+    cache directory is a symlink or non-empty).
+  - `eplus_cache("dir")` returns `file.path(cache_root, "eplus")`
+    (`EPLUSR_CACHE_DIR` or `tools::R_user_dir("eplusr", "cache")`);
+    `eplus_cache("list", ver)` returns a sorted `data.table` (`version`, `dir`,
+    `size_bytes`); `eplus_cache("clean", ver)` deletes cached installs
+    (including dangling version-dir symlinks) for `ver` (or all if `NULL`),
+    evicts matching session registry entries while preserving independent
+    explicit registrations, and invisibly returns removed paths.
+- **Project version sync (`sync_eplus()`)**:
+  - Reads exact `major.minor.patch` version(s) from `.eplus-version` (one per
+    line; blank lines and `#` comments ignored) and/or `ver`. When `path` is a
+    directory (default `"."`), searches upward to the filesystem root for the
+    nearest `.eplus-version` (also accepts a direct file path, or `path = NULL`
+    when `ver` is given). If both `.eplus-version` and `ver` exist, verifies
+    exact set equality (`eplusr_error_eplus_version_mismatch` on mismatch).
+  - Resolves Tiers 1–3 only (explicit paths, `EPLUSR_EPLUS_DIRS`,
+    `options(eplusr.eplus_dirs)`, and global cache) without falling back to
+    Tier 4 user/system defaults; validates IDD identity, executable
+    containment, and allowlist compliance before publishing state (rolling back
+    session cache and env vars on any error).
+  - Installs missing versions via `install_eplus(v, cache = TRUE)` when
+    `install = TRUE` (aborts with `eplusr_error_sync_eplus_missing` when
+    `install = FALSE`).
+  - When `strict = TRUE` (default), sets `EPLUSR_STRICT = "true"`,
+    `EPLUSR_EPLUS_VERSIONS`, and prepends resolved dirs to `EPLUSR_EPLUS_DIRS`
+    for `callr`/`crew` workers; when `strict = FALSE`, enforces any active
+    `EPLUSR_EPLUS_VERSIONS` allowlist instead of replacing it. Returns a
+    `data.table` (`version`, `dir`, `source`).
+- **Portable slimmed export (`export_eplus()`)**:
+  - Copies an installed or cached EnergyPlus directory (`ver` = version or
+    install dir) to standalone `dir` for Docker, CI, or offline archives. Never
+    mutates the source installation or global cache (rejects `dir` overlapping
+    source or `eplus_cache("dir")`, and rejects source symlinks escaping
+    outside the source dir). Stages into a sibling temp dir and replaces
+    atomically when `overwrite = TRUE`; invisibly returns normalized `dir`.
+  - Pass `strip = NULL` or `character()` for a full copy. Supported `strip`
+    entries: `"docs"` (`Documentation/`), `"examples"` (`ExampleFiles/`,
+    disables `path_eplus_example()`), `"weather"` (`WeatherData/`, disables
+    `path_eplus_weather()`), `"datasets"` (`DataSets/` & `MacroDataSets/`,
+    disables `path_eplus_dataset()`), `"gui"` (`EP-Launch*`/`EPLaunch*`,
+    `IDFEditor*`, `IDFVersionUpdater*`/`VersionUpdater*`,
+    `PreProcess/IDFVersionUpdater`, `PreProcess/EP-Launch*`,
+    `maintenancetool*`), and experimental `"python_stdlib"` (strips
+    `python_standard_lib/` & `python_lib/` while preserving `pyenergyplus/` and
+    `libpython*`/`python*.dll`; disables `PythonPlugin:*` and `eplus_plugin()`).
+    Because `export_eplus()` does not inspect models, callers must verify their
+    models do not use `PythonPlugin:*` or `eplus_plugin()` before including
+    `"python_stdlib"`.
 
 ## Single and group jobs (`EplusJob`, `EplusGroupJob`)
 
@@ -234,7 +297,7 @@ report_data(
   `Weekday + Weekend` only.
 - `period`: `Date` matches month + day (year ignored); `POSIXt` matches
   month + day + hour + minute.
-- See `references/gotchas.md` #27 for the EnergyPlus `24:00:00` midnight shift.
+- See `references/gotchas.md` #30 for the EnergyPlus `24:00:00` midnight shift.
 
 ### `tabular_data()`
 

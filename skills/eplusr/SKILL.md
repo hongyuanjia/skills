@@ -26,10 +26,13 @@ Target version is **0.18.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
 - **>= 0.18.0**: DuckDB SQLite backend (`install_duckdb_sqlite()`), `$drop()`,
   `$reorder()`, `TRUE`/`FALSE` aliases for Yes/No choice fields, `IdfObjects`
   lazy collections (dev/0.18.0.9000+), `EPLUSR_*` cross-process discovery env
-  vars, simulation `output` profiles (`"default"`/`"minimal"`/`"bare"`/custom),
-  `save_job(..., snapshot, root)` (dev/0.18.0.9000+), and experimental
-  `eplus_api()` / `eplus_session()` / `eplus_plugin()` / `export_eplus_plugin()`
-  with `backend = "api"` (dev/0.18.0.9000+).
+  vars, global EnergyPlus cache (`install_eplus(..., cache = TRUE)`,
+  `eplus_cache()`), `.eplus-version` project sync (`sync_eplus()`), portable
+  slimmed export (`export_eplus()`), simulation `output` profiles
+  (`"default"`/`"minimal"`/`"bare"`/custom), `save_job(..., snapshot, root)`
+  (dev/0.18.0.9000+), and experimental `eplus_api()` / `eplus_session()` /
+  `eplus_plugin()` / `export_eplus_plugin()` with `backend = "api"`
+  (dev/0.18.0.9000+).
 
 ## Check environment and scope options
 
@@ -37,10 +40,12 @@ Target version is **0.18.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
    only the IDD (from installed EnergyPlus or `use_idd(ver, download = "auto")`).
    Running simulations needs an EnergyPlus version matching `idf$version()`.
    Check with `avail_eplus()` (or register via `locate_eplus(dirs = ...)` /
-   `use_eplus(path)`). For reproducible or multi-process (`callr`) setups,
-   configure `EPLUSR_EPLUS_DIRS`, `EPLUSR_CACHE_DIR`, `EPLUSR_STRICT`, and
-   `EPLUSR_EPLUS_VERSIONS` (see `references/simulation-and-outputs.md` for the
-   4-tier discovery precedence).
+   `use_eplus(path)`). For reproducible or multi-process (`callr`) setups, pin
+   exact versions in `.eplus-version` and call `sync_eplus()` (installs missing
+   versions via `install_eplus(..., cache = TRUE)` and locks `EPLUSR_STRICT`,
+   `EPLUSR_EPLUS_VERSIONS`, and `EPLUSR_EPLUS_DIRS`), or configure `EPLUSR_*`
+   env vars directly (see `references/simulation-and-outputs.md` for the
+   4-tier discovery precedence, `eplus_cache()`, and `export_eplus()`).
 2. **DuckDB SQLite extension** — SQL output methods (`$report_data()`,
    `$tabular_data()`, `$read_table()`, `eplus_sql()`) require DuckDB's `sqlite`
    extension; install once per environment with `install_duckdb_sqlite()`.
@@ -130,7 +135,8 @@ eui  <- job$tabular_data(
 
 | Task | Function / Method |
 |---|---|
-| Install / discover / register EnergyPlus | `install_eplus()`, `download_eplus()`, `avail_eplus()`, `locate_eplus()`, `use_eplus()`, `eplus_config()`, `EPLUSR_*` env vars |
+| Install / discover / register EnergyPlus | `install_eplus(..., cache = TRUE)`, `download_eplus()`, `avail_eplus()`, `locate_eplus()`, `use_eplus()`, `eplus_config()`, `EPLUSR_*` env vars |
+| Manage cache / sync `.eplus-version` / export portable E+ | `eplus_cache()`, `sync_eplus()`, `export_eplus()` |
 | Locate bundled E+ examples / weather / datasets | `path_eplus_example()`, `path_eplus_weather()`, `path_eplus_dataset()` |
 | Load or inspect an IDD schema | `use_idd()`, `download_idd()`, `avail_idd()`, `idd_object()`, `idf$definition()` |
 | Read or create an IDF | `read_idf()`, `empty_idf()`, `read_idfeditor_copy()` |
@@ -190,7 +196,8 @@ Load only the reference matching your task:
   querying, relations, `$`/`[[`/`[` dispatch, editing syntax, `$drop()`,
   `$reorder()`, table round-trips, validation, and saving.
 - **`references/simulation-and-outputs.md`** — EnergyPlus install/discovery
-  (`EPLUSR_*` env vars, 4-tier precedence, strict mode & allowlist), `EplusJob`,
+  (`EPLUSR_*` env vars, 4-tier precedence, strict mode & allowlist,
+  `eplus_cache()`, `sync_eplus()`, `export_eplus()`), `EplusJob`,
   `EplusGroupJob`, `run_idf()`/`run_multi()`/`energyplus()`, `output` profiles
   (`"default"`/`"minimal"`/`"bare"`/custom), DuckDB SQLite setup,
   `$report_data()` & `$tabular_data()`, `.err`/`.rdd`/`.mdd`, and
@@ -211,8 +218,9 @@ Load only the reference matching your task:
 - **`references/api-and-plugins.md`** — experimental `eplus_api()` (v9.4–26.2
   matrix), `backend = "api"`, `eplus_session()` + `$predict()`,
   `eplus_plugin()` managed trends, and `export_eplus_plugin()`.
-- **`references/recipes.md`** — 10 verified end-to-end workflows (including
-  using `eplusr` inside another R package).
+- **`references/recipes.md`** — 11 verified end-to-end workflows (including
+  using `eplusr` inside another R package and reproducible `.eplus-version`
+  caching/export).
 - **`references/gotchas.md`** — complete broken-vs-fixed pitfall catalog.
 
 ## Performance habits
