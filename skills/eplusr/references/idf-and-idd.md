@@ -61,7 +61,8 @@ read_idfeditor_copy(in_ip = FALSE, ver = NULL)   # Windows IDFEditor clipboard h
 
 - Branch with `idf$clone()` (deep Copy-on-Write by default).
 - Type checks: `is_idd()`, `is_idf()`, `is_iddobject()`, `is_idfobject()`,
-  `is_idfobjects()`, `is_idd_ver(ver, strict = FALSE)`, `is_eplus_ver(ver, strict = FALSE)`.
+  `is_idfobjects()`, `is_idd_ver(ver, strict = FALSE)`,
+  `is_eplus_ver(ver, strict = FALSE, exact = FALSE)`, `parse_eplus_ver(ver)`.
 - After `readRDS()` / `load()`, call `reload(idf)` on the parent `Idf` (not on
   `IdfObject` / `IdfObjects`) to restore `data.table` over-allocation.
 

@@ -27,8 +27,9 @@ Target version is **0.18.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
   `$reorder()`, `TRUE`/`FALSE` aliases for Yes/No choice fields, `IdfObjects`
   lazy collections (dev/0.18.0.9000+), `EPLUSR_*` cross-process discovery env
   vars, global EnergyPlus cache (`install_eplus(..., cache = TRUE)`,
-  `eplus_cache()`), `.eplus-version` project sync (`sync_eplus()`), portable
-  slimmed export (`export_eplus()`), simulation `output` profiles
+  `eplus_cache()`), `.eplus-version` project sync (`sync_eplus()`), exact
+  version parsing (`parse_eplus_ver()`, `is_eplus_ver(..., exact = TRUE)`),
+  portable slimmed export (`export_eplus()`), simulation `output` profiles
   (`"default"`/`"minimal"`/`"bare"`/custom), `save_job(..., snapshot, root)`
   (dev/0.18.0.9000+), and experimental `eplus_api()` / `eplus_session()` /
   `eplus_plugin()` / `export_eplus_plugin()` with `backend = "api"`
@@ -136,7 +137,7 @@ eui  <- job$tabular_data(
 | Task | Function / Method |
 |---|---|
 | Install / discover / register EnergyPlus | `install_eplus(..., cache = TRUE)`, `download_eplus()`, `avail_eplus()`, `locate_eplus()`, `use_eplus()`, `eplus_config()`, `EPLUSR_*` env vars |
-| Manage cache / sync `.eplus-version` / export portable E+ | `eplus_cache()`, `sync_eplus()`, `export_eplus()` |
+| Manage cache / sync `.eplus-version` / parse versions / export portable E+ | `eplus_cache()`, `sync_eplus()`, `parse_eplus_ver()`, `is_eplus_ver(..., exact = TRUE)`, `export_eplus()` |
 | Locate bundled E+ examples / weather / datasets | `path_eplus_example()`, `path_eplus_weather()`, `path_eplus_dataset()` |
 | Load or inspect an IDD schema | `use_idd()`, `download_idd()`, `avail_idd()`, `idd_object()`, `idf$definition()` |
 | Read or create an IDF | `read_idf()`, `empty_idf()`, `read_idfeditor_copy()` |

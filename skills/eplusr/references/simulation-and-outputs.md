@@ -26,6 +26,8 @@ eplus_config(ver)                                      # -> list(version, dir, e
 avail_eplus()                                          # -> sorted numeric_version or NULL
 locate_eplus(dirs = NULL)                              # also checks options(eplusr.eplus_dirs = ...)
 is_avail_eplus(ver)                                    # -> logical(1)
+parse_eplus_ver(ver)                                   # -> unique normalized character(n)
+is_eplus_ver(ver, strict = FALSE, exact = FALSE)       # -> logical(n)
 
 eplus_cache(action = c("list", "dir", "clean"), ver = NULL)
 sync_eplus(path = ".", ver = NULL, install = TRUE, strict = TRUE)
