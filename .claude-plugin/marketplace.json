@@ -24,6 +24,21 @@
       "skills": [
         "./skills/eplusr"
       ]
+    },
+    {
+      "name": "eplustar",
+      "description": "Expert guidance for the eplustar R package: Targetopia targets factories (tar_eplus_*), zero-R6 format = \"file\" EnergyPlus pipelines, lightweight nanoparquet data.table storage, and reproducible EnergyPlus Research Compendium scaffolding (use_eplustar()).",
+      "author": {
+        "name": "Hongyuan Jia",
+        "email": "hongyuanjia@cqust.edu.cn"
+      },
+      "homepage": "https://hongyuanjia.github.io/eplustar/",
+      "category": "development",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/eplustar"
+      ]
     }
   ]
 }

@@ -9,6 +9,7 @@ Compatible with **Claude Code**, **Antigravity**, **Codex**, **Cursor**, and any
 | Skill | Target Package | Scope |
 |---|---|---|
 | [`eplusr`](skills/eplusr/SKILL.md) | [`eplusr`](https://github.com/hongyuanjia/eplusr) (`>= 0.18.0`) | IDF/IDD editing, EPW weather QA/QC, single/group/parametric EnergyPlus runs, DuckDB SQLite outputs, `Schedule:Compact`, 3D geometry/viewer, pure-R IDF version upgrades (`v7.2`–`v26.2`), and the experimental EnergyPlus library API (`eplus_api()`, `eplus_session()`, `eplus_plugin()`) |
+| [`eplustar`](skills/eplustar/SKILL.md) | [`eplustar`](https://github.com/hongyuanjia/eplustar) | Targetopia `targets` factories (`tar_eplus_*`), zero-R6 `format = "file"` EnergyPlus pipelines, lightweight `nanoparquet` `data.table` storage (`tar_eplus_format_parquet()`), and reproducible Research Compendium scaffolding (`use_eplustar()`) |
 
 ## Installation
 
@@ -56,10 +57,12 @@ skills/
 ├── .claude-plugin/
 │   └── marketplace.json      # Claude Code marketplace catalog
 ├── skills/
-│   └── eplusr/
-│       ├── SKILL.md          # Core instructions & quick-reference dispatch
-│       ├── references/       # Topic-specific manuals loaded on demand
-│       └── evals/            # Prompt-based evaluation tasks
+│   ├── eplusr/
+│   │   ├── SKILL.md          # Core instructions & quick-reference dispatch
+│   │   ├── references/       # Topic-specific manuals loaded on demand
+│   │   └── evals/            # Prompt-based evaluation tasks
+│   └── eplustar/
+│       └── SKILL.md          # Core instructions, API signatures, recipes & gotchas
 ├── LICENSE
 └── README.md
 ```
