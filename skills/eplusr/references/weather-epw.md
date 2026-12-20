@@ -20,7 +20,8 @@ download_weather(
   dir = ".",
   type = c("all", "epw", "ddy", "stat"),
   ask = TRUE,
-  max_match = 3
+  max_match = 3,
+  update = FALSE
 )
 
 epw <- read_epw(path, encoding = "unknown")   # file, URL, connection, literal string, raw
@@ -32,6 +33,14 @@ as_EpwDate(x, leapyear = TRUE)                # EpwDate helper for header dates
   (spaces in `pattern` are replaced with `.`). For OneBuilding entries, `type`
   is forced to `"all"` (ZIP archive). Set `ask = FALSE` for non-interactive
   scripts (ensure `pattern` matches unambiguously or raise `max_match`).
+- **On-demand weather catalog cache (v0.19.0+)**: `WEATHER_DB` is no longer
+  bundled in package `sysdata.rda`. `download_weather()` downloads `weather_db.rds`
+  (with SHA-256 verification when `.sha256` is available) into
+  `tools::R_user_dir("eplusr", "cache")` on first use and reuses it while
+  `update = FALSE`. Pass `update = TRUE` to force a refresh (preserving the
+  previous valid cache on failure). Set `options(eplusr.weather_db_url = "<url-or-local-rds-path>")`
+  to point at a mirror URL or read a local `.rds` index directly offline without
+  touching the user cache directory.
 - `Epw` is an R6 reference object with `clone(deep = TRUE)`. Always call
   `epw$clone()` before modifying a variant.
 - After `readRDS()`/`load()`, call `reload(epw)` to restore internal

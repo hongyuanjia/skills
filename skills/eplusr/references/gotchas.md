@@ -225,6 +225,13 @@ epw$fill_abnormal(missing = TRUE, out_of_range = TRUE) # actually fills
 
 **34. `Epw$save()` requires a `.epw` extension; `Epw$add_unit()` needs optional `units`.**
 
+**34a. `WEATHER_DB` is no longer bundled in `sysdata.rda` (`>= 0.19.0`).**
+`download_weather()` downloads and caches `weather_db.rds` (verified via
+`.sha256`) in `tools::R_user_dir("eplusr", "cache")` on first use. Pass
+`update = TRUE` to refresh the cache, or set
+`options(eplusr.weather_db_url = "<mirror URL or local .rds path>")` for
+restricted/offline environments.
+
 ## Schedules, geometry, viewer, and transition
 
 **35. Reversed argument order: `schedule_compact(parent, name)` vs `IdfScheduleCompact$new(object, parent)`.**
@@ -237,15 +244,20 @@ Use minute or hour strings (`"15 mins"`, `"1 hour"`) or `"auto"`.
 
 **38. Swapped argument order: `transition(idf, ver, keep_all, save, dir)` vs `version_updater(idf, ver, dir, keep_all)`.**
 
-**39. `IdfViewer$show()` currently ignores `space` and `width`; headless snapshots need `webshot = TRUE`.**
-Filter by `zone` or `surface`; under `rgl::rgl.useNULL()`, export PNG with
-`webshot = TRUE` (`webshot2` + `chromote` + Chrome).
+**39. Legacy `rgl` 3D viewer (`Idf$view()`, `IdfGeometry$view()`, `idf_viewer()`, `IdfViewer`) is deprecated in `0.19.0` (removal in `0.20.0`).**
+Interactive 3D visualization is moving to standalone `eplusviz` (`$view()` will
+delegate to `eplusviz` in `0.20.0`); use `IdfGeometry$as_list()` + `$uuid()`
+for read-only geometry extraction. Meanwhile, `IdfViewer$show()` ignores `space`
+and `width`, and headless snapshots under `rgl::rgl.useNULL()` need
+`webshot = TRUE` (`webshot2` + `chromote` + Chrome). Note also that
+`with_speed()` (-> `without_checking()`), `hvac_diagram()` (-> `HVAC_Diagram()`),
+and `eplusr_option(autocomplete)` are scheduled for removal in `0.20.0`.
 
 ## EnergyPlus library API, sessions, and plugins
 
-**40. Keep `rdyncall` unloaded before calling `eplus_api()` / `eplus_session()` / `backend = "api"`.**
-eplusr verifies `rdyncall` in an isolated subprocess and aborts if already
-loaded unchecked.
+**40. Install `rdyncall (>= 0.10.3)` from CRAN, and keep it unloaded before calling `eplus_api()` / `eplus_session()` / `backend = "api"`.**
+`rdyncall` remains optional for ordinary IDF/CLI workflows. eplusr verifies
+`rdyncall` in an isolated subprocess and aborts if already loaded unchecked.
 
 **41. `sess$step()` takes a named numeric vector; in `sess$predict()`, lists must have `length == horizon` (use a bare named numeric vector or `NULL` for constant-action shorthand).**
 ```r

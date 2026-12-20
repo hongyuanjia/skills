@@ -19,21 +19,26 @@ schema-aware R6 methods, validate against the exact EnergyPlus IDD, run single,
 group, or parametric simulations in parallel, and query `.sql` outputs directly
 through DuckDB.
 
-Target version is **0.18.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
+Target version is **0.19.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
 - **>= 0.17.0**: case-insensitive class lookup, formula/function updaters in
   `$set()`, multi-weather `ParametricJob$weathers()` and `$cases("run")`,
   `save_job()`/`read_job()`, `units` in `Suggests`.
 - **>= 0.18.0**: DuckDB SQLite backend (`install_duckdb_sqlite()`), `$drop()`,
-  `$reorder()`, `TRUE`/`FALSE` aliases for Yes/No choice fields, `IdfObjects`
-  lazy collections (dev/0.18.0.9000+), `EPLUSR_*` cross-process discovery env
-  vars, global EnergyPlus cache (`install_eplus(..., cache = TRUE)`,
+  `$reorder()`, `TRUE`/`FALSE` aliases for Yes/No choice fields.
+- **>= 0.19.0**: `IdfObjects` lazy collections, `EPLUSR_*` cross-process
+  discovery env vars, global EnergyPlus cache (`install_eplus(..., cache = TRUE)`,
   `eplus_cache()`), `.eplus-version` project sync (`sync_eplus()`), exact
   version parsing (`parse_eplus_ver()`, `is_eplus_ver(..., exact = TRUE)`),
   portable slimmed export (`export_eplus()`), simulation `output` profiles
   (`"default"`/`"minimal"`/`"bare"`/custom), `save_job(..., snapshot, root)`,
-  `EplusGroupJob$version()` (dev/0.18.0.9000+), and experimental `eplus_api()` /
-  `eplus_session()` / `eplus_plugin()` / `export_eplus_plugin()` with
-  `backend = "api"` (dev/0.18.0.9000+).
+  `EplusGroupJob$version()`, on-demand `download_weather(..., update = FALSE)`
+  cache with `options(eplusr.weather_db_url = ...)` (bundled `WEATHER_DB`
+  offloaded), `IdfGeometry$as_list()` read-only geometry export and
+  `IdfGeometry$uuid()` parent-sync revision ID, legacy `rgl` 3D viewer
+  deprecation (planned removal in `0.20.0`, replaced by `eplusviz`), and
+  experimental `eplus_api()` / `eplus_session()` / `eplus_plugin()` /
+  `export_eplus_plugin()` with `backend = "api"` requiring CRAN
+  `rdyncall (>= 0.10.3)`.
 
 ## Check environment and scope options
 
@@ -154,9 +159,9 @@ eui  <- job$tabular_data(
 | Save / restore completed jobs | `save_job(..., snapshot, root)`, `read_job(..., verify)`; after `readRDS()` call `reload()` |
 | Inspect errors / RDD / MDD & add outputs | `job$errors()`, `read_err()`, `job$read_rdd()`, `rdd_to_load()`, `mdd_to_load()` |
 | Query `.sql` time-series & tabular outputs | `job$report_data_dict()`, `job$report_data()`, `job$tabular_data()`, `eplus_sql()`, `install_duckdb_sqlite()` |
-| Download / read / clean / edit EPW weather | `download_weather()`, `read_epw()`, `epw$data()`, `epw$abnormal_data()`, `epw$fill_abnormal()`, `epw$set()`, `epw$save()` |
+| Download / read / clean / edit EPW weather | `download_weather(..., update = FALSE)` (`options(eplusr.weather_db_url = ...)`), `read_epw()`, `epw$data()`, `epw$abnormal_data()`, `epw$fill_abnormal()`, `epw$set()`, `epw$save()` |
 | Edit / extract `Schedule:Compact` | `schedule_compact(idf, name)` -> `$type_limits()`, `$set()`, `$update()`, `$extract()`, `$validate()` |
-| Extract areas / azimuths / tilts or 3D view | `idf$geometry()` (`$area()`, `$azimuth()`, `$tilt()`, `$convert()`, `$coord_system()`), `idf$view()` / `idf_viewer()` |
+| Extract geometry tables, UUID, areas/angles, or legacy 3D view | `idf$geometry()` (`$as_list()`, `$uuid()`, `$area()`, `$azimuth()`, `$tilt()`, `$convert()`, `$coord_system()`); legacy `rgl` `idf$view()` / `idf_viewer()` (deprecated, removed in `0.20.0` in favor of `eplusviz`) |
 | Upgrade IDF version | `transition(idf, ver)` (pure R, v7.2–26.2), `version_updater(idf, ver)` (E+ Fortran binary) |
 | Runtime callbacks, live sessions, MPC, R plugins | `eplus_api()`, `backend = "api"`, `eplus_session()` (`$step()`, `$predict()`), `eplus_plugin()`, `export_eplus_plugin()` |
 
@@ -184,10 +189,11 @@ eui  <- job$tabular_data(
    `$make_na()` and `$fill_abnormal()` default to `FALSE, FALSE`.
 9. **`copy_external` mismatch**: `Idf$save()` defaults to `copy_external = TRUE`
    in code; `Idf$run()` defaults to `FALSE`.
-10. **Library API**: keep `rdyncall` unloaded before `eplus_api()` /
-    `eplus_session()` / `backend = "api"`; pass named numeric vectors (`c(...)`)
-    to `sess$step()` and constant-action shorthands (`c(...)`, `NA_real_`,
-    `NULL`), `length == horizon` lists, or 2-arg functions to `sess$predict()`.
+10. **Library API**: install CRAN `rdyncall (>= 0.10.3)` and keep it unloaded
+    before `eplus_api()` / `eplus_session()` / `backend = "api"`; pass named
+    numeric vectors (`c(...)`) to `sess$step()` and constant-action shorthands
+    (`c(...)`, `NA_real_`, `NULL`), `length == horizon` lists, or 2-arg
+    functions to `sess$predict()`.
 
 ## Reference files
 
@@ -211,9 +217,10 @@ Load only the reference matching your task:
   headers, `$data()` calendar alignment, QA/QC, period editing, and saving.
 - **`references/schedules.md`** — `IdfScheduleCompact` (`schedule_compact()`,
   `$type_limits()`, `$set()`, `$update()`, `$extract()`, `$validate()`).
-- **`references/geometry-and-viewer.md`** — `IdfGeometry` (`$area()`,
-  `$azimuth()`, `$tilt()`, `$convert()`, `$coord_system()`) and `IdfViewer` 3D
-  rendering & headless snapshots.
+- **`references/geometry-and-viewer.md`** — `IdfGeometry` (`$as_list()`,
+  `$uuid()`, `$area()`, `$azimuth()`, `$tilt()`, `$convert()`,
+  `$coord_system()`) and deprecated legacy `rgl` `IdfViewer` (removed in `0.20.0`,
+  replaced by `eplusviz`).
 - **`references/transition.md`** — pure-R `transition()` (v7.2–26.2) vs
   Fortran `version_updater()`.
 - **`references/api-and-plugins.md`** — experimental `eplus_api()` (v9.4–26.2

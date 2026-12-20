@@ -1,6 +1,6 @@
 # EnergyPlus Library API, Live Sessions, and R Plugins
 
-Reference for eplusr's experimental C-library API integration (v0.18.0.9000+):
+Reference for eplusr's experimental C-library API integration (v0.19.0+):
 `eplus_api()`, `backend = "api"` / worker initializers, interactive
 `eplus_session()` + `$predict()`, and `eplus_plugin()` / `export_eplus_plugin()`.
 
@@ -14,12 +14,13 @@ Reference for eplusr's experimental C-library API integration (v0.18.0.9000+):
 
 ## Prerequisites and version capability matrix
 
-- **Optional package**: `rdyncall (>= 0.10.2)` (with PR #75 callback-boundary
-  fix and `libhandle` support).
-- **CRITICAL — keep `rdyncall` unloaded beforehand**: let eplusr load
-  `rdyncall` itself. Calling `library(rdyncall)` or `requireNamespace("rdyncall")`
-  before `eplus_api()` / `eplus_session()` / `backend = "api"` causes eplusr's
-  safety probe to abort.
+- **Optional package**: `rdyncall (>= 0.10.3)` from CRAN. Ordinary IDF editing
+  and CLI simulations do **not** require `rdyncall`.
+- **CRITICAL — keep `rdyncall` unloaded beforehand**: let `eplus_api()` load
+  `rdyncall` on demand after running its isolated callback-safety probe.
+  Calling `library(rdyncall)` or `requireNamespace("rdyncall")` before
+  `eplus_api()` / `eplus_session()` / `backend = "api"` causes eplusr's safety
+  probe to abort.
 - **Architecture**: 64-bit R must match the EnergyPlus binary architecture.
 - **Supported stock EnergyPlus versions**: **`9.4` through `26.2`** (`9.4`,
   `9.5`, `9.6`, `22.1`, `22.2`, `23.1`, `23.2`, `24.1`, `24.2`, `25.1`, `25.2`,

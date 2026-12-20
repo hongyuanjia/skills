@@ -18,17 +18,36 @@ geom <- idf_geometry(parent, object = NULL)  # parent: Idf or IDF path
 Methods:
 ```r
 geom$parent()                                # -> parent Idf
+geom$uuid()                                  # -> length-1 revision UUID (auto-syncs with parent Idf)
 geom$rules()                                 # -> named list of GlobalGeometryRules
+geom$as_list(coord_system = "world", type = "all", zone = NULL, space = NULL, surface = NULL)
+                                             # -> read-only deep-copy 9-element geometry list
 geom$area(class = NULL, object = NULL, net = FALSE)     # -> 7-col data.table
 geom$azimuth(class = NULL, object = NULL)               # -> 7-col data.table
 geom$tilt(class = NULL, object = NULL)                  # -> 7-col data.table
 geom$coord_system(detailed = NULL, simple = NULL, daylighting = NULL) # -> self
 geom$round_digits(digits = 4L)               # -> invisible(parent_idf)
 geom$convert(type = c("surface", "subsurface", "shading"))            # -> invisible(parent_idf)
-geom$view(new = FALSE, render_by = "surface_type", wireframe = TRUE, x_ray = FALSE, axis = TRUE)
+geom$view(new = FALSE, render_by = "surface_type", wireframe = TRUE, x_ray = FALSE, axis = TRUE) # deprecated rgl view
 ```
 
 Key behaviors:
+- **`$as_list()` (v0.19.0+)**: strictly read-only deep-copy export returning a
+  fixed 9-element named list (`rules`, `building`, `zone`, `space`, `surface`,
+  `subsurface`, `shading`, `daylighting_point`, `vertices`) with typed 0-row
+  schemas, normalized `zone_name`/`space_name` columns on `subsurface` and
+  `shading` (`NA` for standalone site/building shading), and coordinate
+  conversion (`"world"`/`"absolute"`, `"relative"`, or `NULL` to keep current
+  coordinates) without mutating the parent `Idf` or internal cache. Supports
+  filtering by `type` (`"all"`, subset of `c("floor", "wall", "roof", "window",
+  "door", "shading", "daylighting")`, or `character(0)`), `zone`, `space`, and
+  `surface` (case-insensitive names or integer object IDs).
+- **`$uuid()` (v0.19.0+)**: returns the current length-1 geometry revision UUID
+  and automatically syncs with the parent `Idf` before returning — parent
+  geometry edits rotate `$uuid()` immediately (without calling another method
+  first), while non-geometry edits (`Material`, `Schedule`, `Output:Variable`)
+  keep `$uuid()` unchanged without re-extracting geometry. Mutators
+  (`$coord_system()`, `$convert()`, `$round_digits()`) also rotate `$uuid()`.
 - `$area()`, `$azimuth()`, and `$tilt()` return a 7-column `data.table`:
   `id`, `name`, `class`, `zone`, `space`, `type`, plus `area` / `azimuth` / `tilt`.
 - `net` in `$area(net = FALSE)`: `net = FALSE` returns **gross** area;
@@ -44,7 +63,15 @@ Key behaviors:
 - `IdfGeometry` tracks parent `Idf` UUID and re-extracts automatically when
   geometry objects change.
 
-## 3D geometry visualization (`IdfViewer`)
+## 3D geometry visualization (`IdfViewer`, deprecated in v0.19.0)
+
+> **Deprecation notice (v0.19.0):** The legacy `rgl`-backed `Idf$view()`,
+> `IdfGeometry$view()`, `plot.Idf()`, `idf_viewer()`, and `IdfViewer` emit a
+> single deduplicated `eplusr_warning_deprecated_fun` warning per user call and
+> are scheduled for removal in **eplusr 0.20.0**. Interactive 3D geometry
+> inspection, result mapping, and results exploration move to the standalone
+> companion package **`eplusviz`** (with `$view()` delegating to `eplusviz` in
+> `0.20.0`). In `0.19.0`, existing `rgl` behavior remains intact for transition.
 
 ```r
 v <- idf$view(new = FALSE, render_by = "surface_type", wireframe = TRUE, x_ray = FALSE, axis = TRUE)
