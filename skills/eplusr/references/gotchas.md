@@ -226,10 +226,10 @@ epw$fill_abnormal(missing = TRUE, out_of_range = TRUE) # actually fills
 **34. `Epw$save()` requires a `.epw` extension; `Epw$add_unit()` needs optional `units`.**
 
 **34a. `WEATHER_DB` is no longer bundled in `sysdata.rda` (`>= 0.19.0`).**
-`download_weather()` downloads and caches `weather_db.rds` (verified via
+`download_weather()` downloads and caches `weather_db.parquet` (verified via
 `.sha256`) in `tools::R_user_dir("eplusr", "cache")` on first use. Pass
 `update = TRUE` to refresh the cache, or set
-`options(eplusr.weather_db_url = "<mirror URL or local .rds path>")` for
+`options(eplusr.weather_db_url = "<mirror URL or local .parquet path>")` for
 restricted/offline environments.
 
 ## Schedules, geometry, viewer, and transition
