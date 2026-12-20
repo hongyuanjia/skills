@@ -30,10 +30,10 @@ Target version is **0.18.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
   `eplus_cache()`), `.eplus-version` project sync (`sync_eplus()`), exact
   version parsing (`parse_eplus_ver()`, `is_eplus_ver(..., exact = TRUE)`),
   portable slimmed export (`export_eplus()`), simulation `output` profiles
-  (`"default"`/`"minimal"`/`"bare"`/custom), `save_job(..., snapshot, root)`
-  (dev/0.18.0.9000+), and experimental `eplus_api()` / `eplus_session()` /
-  `eplus_plugin()` / `export_eplus_plugin()` with `backend = "api"`
-  (dev/0.18.0.9000+).
+  (`"default"`/`"minimal"`/`"bare"`/custom), `save_job(..., snapshot, root)`,
+  `EplusGroupJob$version()` (dev/0.18.0.9000+), and experimental `eplus_api()` /
+  `eplus_session()` / `eplus_plugin()` / `export_eplus_plugin()` with
+  `backend = "api"` (dev/0.18.0.9000+).
 
 ## Check environment and scope options
 

@@ -178,9 +178,12 @@ grp$run(
   `job$read_mdd()`, `job$list_table()`, `job$read_table(name)`,
   `job$report_data_dict()`, `job$report_data(...)`, `job$tabular_data(...)`.
 
-`EplusGroupJob` methods (`cloneable = FALSE`): same output/status surface with
-`which = NULL` (case indices or names) and leading `index`, `case` columns
-(`grp$status()` includes `job_status` `data.table`).
+`EplusGroupJob` methods (`cloneable = FALSE`): `grp$version(which = NULL)`
+(returns a named `numeric_version` vector of per-case IDF versions directly from
+stored models; works before and after `$run()` and after `read_job()`), plus the
+same output/status surface with `which = NULL` (case indices or names) and
+leading `index`, `case` columns (`grp$status()` includes `job_status`
+`data.table`).
 
 Snapshot and execution rules:
 - Job constructors require saved local files (`!$is_unsaved()`).
