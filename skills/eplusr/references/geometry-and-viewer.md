@@ -83,3 +83,56 @@ v$snapshot(filename, webshot = FALSE, ...)   # -> normalized output path
   with `webshot = TRUE` (requires `webshot2`, `chromote`, and Chrome).
 - In `v$show()`, filter by `zone` or `surface` — `space` and `width` are
   currently ignored internally (see `references/gotchas.md`).
+
+## Web viewer development branch (`feat/web-3d-explorer` only)
+
+The web viewer adds `IdfViewer$results()` and `$color_by()`. Check that the
+installed version exposes these methods before using them.
+
+- On this branch, `v$axis()` defaults to `expand = 1`, `width = 1.5`,
+  `color = c("#B16F70", "#62947C", "#6487B5", "#977B58")` and `alpha = 0.72`.
+  Fit Model uses the projected building geometry and leaves room for the
+  viewport controls. Changing the axis length does not move the camera.
+- The web viewer defaults to slate edges in `v$wireframe()` with `width = 1.5`,
+  `color = "#3a4c63"` and `alpha = 0.62`. Geometry Inspection draws silhouettes
+  more heavily than internal seams. Result Mapping keeps unlit face colors.
+
+- `v$results(sql, variable = "Zone Air Relative Humidity", temporal_agg = "timestep")`
+  keeps individual reports for offline analysis. With `stat = NULL`, known
+  interval totals such as energy use Sum. Other outputs use Mean. SQL averages
+  use reported interval lengths when available.
+- By default, `v$results(sql)` embeds only outputs that map to the model.
+  To include a facility meter in a 2D report, request it explicitly.
+  For example, `v$results(sql, variable = "Electricity:Facility",
+  reporting_frequency = "Hourly", temporal_agg = "daily")` embeds daily
+  totals from hourly readings. The meter covers the whole facility, so
+  it has no 3D map or linked map time.
+- If a name matches multiple attached outputs, `v$color_by()` requires
+  `reporting_frequency` to select one or the exact `var_id` passed as `variable`.
+  It rejects a `temporal_agg` finer than the reported or saved interval.
+  For example, a widget containing only daily means cannot show hourly values.
+- `v$color_by("Zone Air Relative Humidity", temporal_agg = "daily", stat = "p95")`
+  computes the sample 95th percentile for each day. Temperature and humidity
+  samples also support Mean, Min and Max. Sum requires an interval total.
+- The default `$results()` grain is annual. When SQL observations have already
+  been aggregated, static output retains only the chosen statistic.
+  `$color_by()` defaults to that statistic and the embedded grain for aggregated
+  results. A period P95 requires the original samples.
+- For averaged power and flow, `stat = "integral"` uses the reported interval
+  lengths and returns kWh, m3 or kg. For example, after attaching hourly
+  cooling rates, use `v$color_by("Zone Air System Sensible Cooling Rate",
+  temporal_agg = "daily", stat = "integral")`. Keep interval energy on Sum.
+  If you export means of interval totals, keep the exported time grain.
+  The file lacks per-key sample counts needed to combine those means.
+- For recognized on/off outputs, `"duration"` gives hours on and `"share"`
+  gives the percentage of observed time on. Missing intervals contribute
+  neither on nor off time. `"transitions"` counts changes between adjacent
+  native binary observations within each bucket. Averaged hourly status
+  cannot recover individual switch events.
+- Comparison coverage reports requested, matched, returned and displayed
+  keys for each variable. Automatic comparisons use common keys. Select an
+  explicit key for an override or compare equipment as a separate reference.
+- Displayed CSV includes every page of the current table and retains any
+  time sampling. Full-resolution CSV preserves the filters, statistic and
+  time grain while removing sampling. For aggregated HTML snapshots, open
+  the SQL results to access the original samples.
