@@ -39,6 +39,15 @@ Target version is **0.19.0+** (`R >= 4.2.0`; check `packageVersion("eplusr")`):
   experimental `eplus_api()` / `eplus_session()` / `eplus_plugin()` /
   `export_eplus_plugin()` with `backend = "api"` requiring CRAN
   `rdyncall (>= 0.10.3)`.
+- **>= 0.20.0 (dev)**: streaming batch execution (`on_finish` per-case hook with
+  output-only `case$files`, automatic post-hook disk inventory resync, and
+  error isolation into `callback_error`), explicit case skipping (`skip`
+  accepting logical/integer/case names/predicate, evaluated upfront before
+  materialization), content-idempotent `JobModelStore` materialization
+  (unchanged `.idf` files preserve `mtime`), per-call subprocess `env`
+  forwarding across CLI and `callr` workers (`NA_character_` unsets), and
+  `save_job()`/`read_job()` persistence parity for `"skipped"` cases and
+  `callback_error`.
 
 ## Check environment and scope options
 
@@ -154,8 +163,8 @@ eui  <- job$tabular_data(
 | Table round-trip editing | `idf$to_table()` -> edit -> `idf$update()`, or `dt_to_load()` -> `idf$load()` |
 | Validate model / customize checks | `idf$validate()`, `idf$is_valid()`, `custom_validate()`, `level_checks()`, `without_checking()` |
 | Save IDF | `idf$save(path, overwrite = TRUE, copy_external = TRUE)` |
-| Run single, group, or low-level simulations | `idf$run()`, `eplus_job()`, `group_job()`, `run_idf()`, `run_multi()`, `energyplus()` (with `output` profiles & `backend`) |
-| Run parametric + multi-climate sweeps | `param_job()` -> `$param()` / `$apply_measure()` -> `$weathers()` -> `$run()` |
+| Run single, group, or low-level simulations | `idf$run()`, `eplus_job()`, `group_job()`, `run_idf()`, `run_multi()`, `energyplus()` (with `output` profiles, `backend`, `env`, plus `on_finish` & `skip` on batch runners) |
+| Run parametric + multi-climate sweeps | `param_job()` -> `$param()` / `$apply_measure()` -> `$weathers()` -> `$run(..., on_finish, skip, env)` |
 | Save / restore completed jobs | `save_job(..., snapshot, root)`, `read_job(..., verify)`; after `readRDS()` call `reload()` |
 | Inspect errors / RDD / MDD & add outputs | `job$errors()`, `read_err()`, `job$read_rdd()`, `rdd_to_load()`, `mdd_to_load()` |
 | Query `.sql` time-series & tabular outputs | `job$report_data_dict()`, `job$report_data()`, `job$tabular_data()`, `eplus_sql()`, `install_duckdb_sqlite()` |
@@ -226,9 +235,10 @@ Load only the reference matching your task:
 - **`references/api-and-plugins.md`** — experimental `eplus_api()` (v9.4–26.2
   matrix), `backend = "api"`, `eplus_session()` + `$predict()`,
   `eplus_plugin()` managed trends, and `export_eplus_plugin()`.
-- **`references/recipes.md`** — 11 verified end-to-end workflows (including
-  using `eplusr` inside another R package and reproducible `.eplus-version`
-  caching/export).
+- **`references/recipes.md`** — 12 verified end-to-end workflows (including
+  using `eplusr` inside another R package, reproducible `.eplus-version`
+  caching/export, and streaming large batches with `on_finish`, `skip`, and
+  `env`).
 - **`references/gotchas.md`** — complete broken-vs-fixed pitfall catalog.
 
 ## Performance habits
@@ -245,8 +255,12 @@ Load only the reference matching your task:
 - Pass `output = "minimal"` (`.sql`, `.err`, `.rdd`, `.mdd`) or `"bare"`
   (`.sql`, `.err`) to `$run()` / `run_idf()` / `run_multi()` in batch studies
   to skip `ReadVarsESO`/`HVAC_Diagram` and avoid moving unwanted output files;
-  use `save_job(..., snapshot = FALSE, root = ...)` when external workflows
-  already track on-disk models.
+  use `on_finish` to extract compact metrics per case and prune heavy `.sql`
+  files immediately (`unlink(case$files$sqlite, expand = FALSE)`) to keep peak
+  disk bounded by `num_parallel`, `env = c(OMP_NUM_THREADS = "1")` to avoid
+  CPU thread oversubscription, `skip` to resume interrupted batches cleanly, and
+  `save_job(..., snapshot = FALSE, root = ...)` when external workflows already
+  track on-disk models.
 
 For full manuals and worked articles, see `help(package = "eplusr")` and
 `vignette(package = "eplusr")`.

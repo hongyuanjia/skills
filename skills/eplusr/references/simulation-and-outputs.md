@@ -9,6 +9,7 @@ and persisting jobs (`save_job()`, `read_job()`).
 - [EnergyPlus installation and discovery](#energyplus-installation-and-discovery)
 - [Single and group jobs (`EplusJob`, `EplusGroupJob`)](#single-and-group-jobs-eplusjob-eplusgroupjob)
 - [Low-level execution (`run_idf`, `run_multi`, `energyplus`)](#low-level-execution-run_idf-run_multi-energyplus)
+- [Streaming batch execution (`on_finish`), explicit skipping (`skip`), and subprocess `env`](#streaming-batch-execution-on_finish-explicit-skipping-skip-and-subprocess-env)
 - [Simulation output profiles (`output`)](#simulation-output-profiles-output)
 - [SQLite outputs via DuckDB (`report_data`, `tabular_data`)](#sqlite-outputs-via-duckdb-report_data-tabular_data)
 - [Error, RDD, and MDD files](#error-rdd-and-mdd-files)
@@ -153,19 +154,20 @@ job <- eplus_job(idf, epw)                             # epw = NULL -> design-da
 job <- idf$run(
   weather, dir = NULL, wait = TRUE, force = FALSE,
   copy_external = FALSE, echo = wait, readvars = TRUE,
-  backend = "cli", output = "default"
+  backend = "cli", output = "default", env = NULL
 )
 job$run(
   epw, dir = NULL, wait = TRUE, force = FALSE, echo = wait,
   copy_external = FALSE, readvars = TRUE, backend = "cli",
-  output = "default"
+  output = "default", env = NULL
 )
 
 grp <- group_job(idfs, epws)                           # single IDF or EPW broadcasts
 grp$run(
   dir = NULL, wait = TRUE, force = FALSE,
   copy_external = FALSE, echo = wait, separate = TRUE,
-  readvars = TRUE, backend = "cli", output = "default"
+  readvars = TRUE, backend = "cli", output = "default",
+  on_finish = NULL, skip = NULL, env = NULL
 )
 ```
 
@@ -199,21 +201,26 @@ Snapshot and execution rules:
 - `list_files()` also tracks `spsz` (Space Sizing) and `psz` (Plant Sizing)
   outputs and records native `eso`/`mtr`/`variable`/`meter` entries when
   `readvars = FALSE`.
+- **Content-idempotent materialization**: when `$run()` (or `ParametricJob$save()`)
+  materializes prepared models from `JobModelStore`, existing non-symlink
+  destination `.idf` files whose size and MD5 content already match are left
+  untouched (preserving `mtime` and avoiding redundant multi-GB disk writes).
 
 ## Low-level execution (`run_idf`, `run_multi`, `energyplus`)
 
 ```r
 run_idf(model, weather, output_dir, design_day = FALSE, annual = FALSE,
         expand_obj = TRUE, wait = TRUE, echo = TRUE, eplus = NULL,
-        backend = "cli", output = "default")
+        backend = "cli", output = "default", env = NULL)
 run_multi(model, weather, output_dir, design_day = FALSE, annual = FALSE,
           expand_obj = TRUE, wait = TRUE, echo = TRUE, eplus = NULL,
-          backend = "cli", output = "default")
+          backend = "cli", output = "default", on_finish = NULL, skip = NULL,
+          env = NULL)
 energyplus(model, weather, output_dir = NULL, output_prefix = NULL,
            output_suffix = c("C", "L", "D"), epmacro = TRUE, expand_obj = TRUE,
            annual = FALSE, design_day = FALSE, eso_to_ip = FALSE, readvars = TRUE,
            echo = TRUE, wait = TRUE, idd = NULL, eplus = NULL, resources = NULL,
-           backend = "cli", output = "default")
+           backend = "cli", output = "default", env = NULL)
 ```
 
 - `weather` and `output_dir` have **no defaults** in `run_idf()` / `run_multi()`
@@ -223,7 +230,77 @@ energyplus(model, weather, output_dir = NULL, output_prefix = NULL,
   `eplusr_option("num_parallel")` and rejects duplicate `(model, output_dir)`.
 - Exported standalone processor wrappers (`EPMacro()`, `ExpandObjects()`,
   `Basement()`, `Slab()`, `EnergyPlus()`, `convertESOMTR()`, `ReadVarsESO()`,
-  `HVAC_Diagram()`) are also available for custom pipelines.
+  `HVAC_Diagram()`) also accept trailing `env = NULL` for custom pipelines.
+
+## Streaming batch execution (`on_finish`), explicit skipping (`skip`), and subprocess `env`
+
+### Per-case completion hook (`on_finish = NULL`)
+
+Available on `run_multi()`, `EplusGroupJob$run()`, and `ParametricJob$run()`:
+- Runs **synchronously** in the event-loop process right after each case
+  reaches a natural terminal status (`"completed"`, `"failed"`, or `"stopped"`),
+  before scheduling the next queued case (never invoked for `"skipped"`,
+  `"terminated"`, or `"cancelled"` cases).
+- Receives a plain named list `case`: `index`, `name` (case name on R6 jobs, or
+  `idf` stem on `run_multi()`), `status`, `exit_status`, `idf`, `epw`,
+  `output_dir`, `files`, `version`, `energyplus`, `start_time`, `end_time`,
+  `stdout`, `stderr`, `backend`, plus `api` when `backend == "api"`.
+- **Output-only `case$files` & automatic resync**: `case$files` contains only
+  that case's existing output files as full normalized paths keyed identically
+  to `$list_files()$type` (excluding input `idf`, `epw`, `imf`, and `resource`
+  files). Even with `separate = FALSE`, calling
+  `unlink(case$files$sqlite, expand = FALSE)` or
+  `unlink(unlist(case$files), expand = FALSE)` cannot delete inputs or sibling
+  cases' outputs. Immediately after `on_finish` returns, eplusr resyncs that
+  case's recorded file inventory against disk so `$list_files()`,
+  `$locate_output()`, `$report_data()`, and `save_job()`/`read_job(verify = "error")`
+  stay accurate.
+- **Return discard & error isolation**: return values are discarded by default
+  (preventing accidental OOM when writers like `arrow::write_parquet()` return
+  tables invisibly). Unhandled callback errors are caught and isolated without
+  aborting remaining cases: EnergyPlus's true `status`, `exit_status`, and
+  remaining disk files are preserved, a warning is emitted, a trailing
+  `callback_error` column is appended (whenever `on_finish` is supplied), and
+  `$status()$successful` becomes `FALSE`.
+- **`wait = FALSE` closure constraints**: supported for both `wait = TRUE` and
+  `wait = FALSE`; under `wait = FALSE`, the closure is validated and lexically
+  frozen upfront (`mirai`-style: use explicit `pkg::fn()` calls for non-base
+  packages and do not capture live connections, external pointers, or
+  EnergyPlus handles).
+
+### Explicit case skipping (`skip = NULL`)
+
+Available on `run_multi()`, `EplusGroupJob$run()`, and `ParametricJob$run()`:
+- Accepts `NULL`, a length-`N` logical vector (no `NA`), 1-based integer
+  indices, case-insensitive case names (`EplusGroupJob`/`ParametricJob` only;
+  rejected on `run_multi()`), or a predicate `function(case)` returning a
+  single non-`NA` logical (`TRUE` to skip) given
+  `list(index, name, idf, epw, output_dir, output_prefix)`.
+- Evaluated **upfront in the caller process** before model materialization and
+  `wait = FALSE` background spawning, so predicates have zero
+  closure-serialization constraints and skipped cases bypass `.idf` writes.
+- Skipped cases record `status = "skipped"`, `exit_status = NA_integer_`,
+  `start_time = NA`, `end_time = NA` (unless reusing prior run metadata), never
+  trigger `on_finish`, count as successful alongside `"completed"` in
+  `$status()$successful`, and either reuse matching prior run metadata refreshed
+  against disk (for seamless `save_job()` -> `read_job()` -> `$run(..., skip = ...)`
+  continuation) or scan existing on-disk outputs.
+- **Division of responsibility with `eplustar`**: `eplusr` does not implement
+  implicit content-hash dependency invalidation or track R-code changes; use
+  explicit `skip` for manual continuation/checkpoint skipping and `eplustar`
+  (with `targets`) for automated content-hash DAG caching.
+
+### Per-call subprocess environment forwarding (`env = NULL`)
+
+Available on all 7 simulation entrypoints (`Idf$run()`, `EplusJob$run()`,
+`EplusGroupJob$run()`, `ParametricJob$run()`, `run_idf()`, `run_multi()`,
+`energyplus()`) plus the 8 processor wrappers:
+- Named character vector merged over the inherited environment (`Sys.getenv()`
+  for `processx` CLI processes, `callr::rcmd_safe_env()` for `callr` workers),
+  preserving `PATH`, `R_LIBS`, and `EPLUSR_*` (e.g.
+  `env = c(OMP_NUM_THREADS = "1")`).
+- Names must be non-missing, non-empty, and unique; `""` sets an empty value,
+  and `NA_character_` unsets the variable in the spawned subprocess.
 
 ## Simulation output profiles (`output`)
 
@@ -388,3 +465,9 @@ read_job(path, validate = TRUE, verify = c("warn", "error", "ignore"))
   `data.table`s automatically (no `reload()` needed). `$apply_measure()`
   closures are not serialized (`replayable = FALSE`); restored jobs use their
   stored or referenced models and case tables.
+- **Streaming & continuation parity**: `save_job()` / `read_job()` round-trip
+  `"skipped"` cases, optional `callback_error` values (backward-compatible with
+  legacy v2 manifests lacking `callback_error`), and jobs whose `.sql` or other
+  outputs were pruned inside `on_finish` with zero spurious verification errors
+  under `verify = "error"`. Restored jobs support direct continuation via
+  `job$run(..., skip = job$status()$job_status$status == "completed")`.

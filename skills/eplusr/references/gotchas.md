@@ -200,6 +200,22 @@ package-managed temporary stores abort with
 manifests lack cryptographic model signatures and must complete a fresh
 successful `$run()` before re-saving with `snapshot = FALSE`.
 
+**28a. `on_finish` under `wait = FALSE` follows `mirai`-style closure constraints, discards return values, and needs `unlink(..., expand = FALSE)` on Windows.**
+When `wait = FALSE`, `on_finish` is validated and lexically frozen upfront —
+use explicit `pkg::fn()` calls for non-base packages and never capture live
+connections, external pointers, or EnergyPlus handles. Return values are always
+discarded (write results to disk inside the callback). When pruning
+`case$files`, pass `expand = FALSE` to `unlink()` so Windows paths containing
+brackets are never glob-expanded; `case$files` excludes inputs (`idf`, `epw`,
+`imf`, `resource`) and sibling cases' files automatically.
+
+**28b. `skip` is explicit (no implicit content-hash invalidation) and character case names are R6-only.**
+`eplusr` never computes hidden content-hash dependency graphs — use `eplustar`
+with `targets` for automatic DAG invalidation across models, weather, and R
+code. Passing character case names to `skip` works on `EplusGroupJob$run()` and
+`ParametricJob$run()`, but aborts on `run_multi()` (which has no named case
+registry; pass logical, integer, or `function(case)` instead).
+
 ## SQLite / DuckDB and `report_data()` / `tabular_data()`
 
 **29. SQL reads require `install_duckdb_sqlite()` once per environment.**

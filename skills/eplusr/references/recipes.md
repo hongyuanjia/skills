@@ -15,6 +15,7 @@ geometry, schedules, version upgrades, live control, and package-backend usage.
 - [9. Live MPC lookahead control with `eplus_session()` + `$predict()`](#9-live-mpc-lookahead-control-with-eplus_session--predict)
 - [10. Using `eplusr` cleanly inside another R package](#10-using-eplusr-cleanly-inside-another-r-package)
 - [11. Pin, cache, and export EnergyPlus for reproducible projects / CI](#11-pin-cache-and-export-energyplus-for-reproducible-projects--ci)
+- [12. Streaming large batches with bounded disk, `env`, and crash-safe `skip`](#12-streaming-large-batches-with-bounded-disk-env-and-crash-safe-skip)
 
 ## 1. Audit, batch-modify via table, validate, and save an IDF
 
@@ -317,5 +318,64 @@ export_eplus(
   ver   = "25.1.0",
   dir   = file.path(tempdir(), "ep_slim", "EnergyPlus-25-1-0"),
   strip = c("docs", "examples", "weather", "datasets", "gui")
+)
+```
+
+## 12. Streaming large batches with bounded disk, `env`, and crash-safe `skip`
+
+Keep peak disk usage at $O(\text{num\_parallel})$ across hundreds of cases by
+extracting compact metrics inside `on_finish` and immediately pruning heavy
+`.sql` files (`unlink(..., expand = FALSE)` for Windows safety), while bounding
+per-process threads via `env`:
+
+```r
+library(eplusr)
+
+eplusr_option(num_parallel = 8L)
+
+# Use a persistent project directory (not tempdir()) so checkpoints survive crashes/restarts
+out_dir     <- "runs/large_sweep"
+metrics_dir <- file.path(out_dir, "metrics")
+dir.create(metrics_dir, recursive = TRUE, showWarnings = FALSE)
+
+has_metric <- function(case) {
+  file.exists(file.path(metrics_dir, paste0(case$name, ".rds")))
+}
+
+extract_and_prune <- function(case) {
+  if (case$status != "completed" || is.null(case$files$sqlite)) return(NULL)
+  sql <- eplusr::eplus_sql(case$files$sqlite)
+  dt  <- sql$tabular_data(
+    report_name = "AnnualBuildingUtilityPerformanceSummary",
+    table_name  = "End Uses",
+    wide        = TRUE
+  )[[1L]]
+  saveRDS(dt, file.path(metrics_dir, paste0(case$name, ".rds")))
+  # Delete heavy .sql immediately; eplusr resyncs the case inventory right after
+  unlink(case$files$sqlite, expand = FALSE)
+}
+
+# Skip cases whose external checkpoint already exists (crash-safe recovery)
+param$run(
+  dir       = out_dir,
+  output    = "bare",                    # keep only .sql and .err
+  env       = c(OMP_NUM_THREADS = "1"),  # avoid CPU thread oversubscription
+  skip      = has_metric,
+  on_finish = extract_and_prune
+)
+
+# Persist the job cleanly (pruned .sql files verify with zero warnings/errors)
+manifest <- file.path(out_dir, "study.json")
+save_job(param, manifest, overwrite = TRUE)
+
+# Later session: restore and reuse both the checkpoint predicate and streaming hook
+# (For non-streaming workflows without on_finish extraction, skip = restored$status()$job_status$status == "completed" also works.)
+restored <- read_job(manifest, validate = TRUE, verify = "error")
+restored$run(
+  dir       = out_dir,
+  output    = "bare",
+  env       = c(OMP_NUM_THREADS = "1"),
+  skip      = has_metric,
+  on_finish = extract_and_prune
 )
 ```

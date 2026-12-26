@@ -129,7 +129,7 @@ param$save(dir = NULL, separate = TRUE, copy_external = FALSE)
 param$run(
   dir = NULL, wait = TRUE, force = FALSE, copy_external = FALSE,
   echo = wait, separate = TRUE, readvars = TRUE, backend = "cli",
-  output = "default"
+  output = "default", on_finish = NULL, skip = NULL, env = NULL
 )
 ```
 
@@ -144,7 +144,11 @@ param$run(
 - Keep `separate = TRUE` (default) whenever `copy_external = TRUE` (`$save()`
   forces `copy_external = FALSE` when `separate = FALSE`).
 - Avoid materializing `$models()` unnecessarily on hundreds of cases — `$run()`
-  streams directly from `JobModelStore`. Pass `output = "minimal"` (`.sql`,
+  streams directly from `JobModelStore`, skips rewriting unchanged destination
+  `.idf` files (content-idempotent by size + MD5, preserving `mtime`), and
+  supports streaming per-case extraction/pruning (`on_finish`), explicit case
+  skipping (`skip`), and subprocess `env` forwarding (e.g.
+  `env = c(OMP_NUM_THREADS = "1")`). Pass `output = "minimal"` (`.sql`,
   `.err`, `.rdd`, `.mdd`) or `"bare"` (`.sql`, `.err`) on large sweeps to keep
   disk usage down and skip `ReadVarsESO`/`HVAC_Diagram` by default (see
   `references/simulation-and-outputs.md`).
