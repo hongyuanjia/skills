@@ -5,7 +5,7 @@ description: >-
   workflows with targets. Use whenever writing or debugging _targets.R
   pipelines with tar_eplus_* factories, format = "file" EnergyPlus model or
   simulation targets, tar_eplus_format_parquet() storage, or scaffolding and
-  reproducing EnergyPlus Research Compendia with use_eplustar(), uvr/renv, and
+  reproducing EnergyPlus Research Compendia with use_eplustar(), rig proj/uvr/renv, and
   .eplus-version. Complementary to the eplusr skill: use eplusr for IDF/EPW/SQL
   and API operations inside measures and analysis, and eplustar for targets
   orchestration, caching, and compendium layout.
@@ -54,7 +54,7 @@ target execution bodies and pass only portable values across target boundaries:
 | Extract SQL time series | `tar_eplus_data()` | Wraps `$report_data()`; use `variable =` (maps to `$report_data(name =)`) |
 | Extract SQL tabular reports | `tar_eplus_tabular()` | Wraps `$tabular_data()`; pair `wide = TRUE` with `format = "rds"`/`"qs"` |
 | Extract normalized `.err` diagnostics | `tar_eplus_errors()` | 7-col `data.table`: `case`, `index`, `envir_index`, `envir`, `level_index`, `level`, `message` |
-| Scaffold Research Compendium | `use_eplustar()` | Writes `.eplus-version`, `.gitignore`, `_targets.R`, `R/measures.R`, `README.md`, `uvr.toml` |
+| Scaffold Research Compendium | `use_eplustar()` | Writes `.eplus-version`, `.gitignore`, `_targets.R`, `R/measures.R`, `README.md`, `rproj.toml` (or `uvr.toml`) |
 
 Verified signatures (all `tar_eplus_*` factories accept `tidy_eval = targets::tar_option_get("tidy_eval")`; file targets forward `...` to `tar_target_raw()`, while extraction targets forward `...` to the query method and `tar_args = list()` to `tar_target_raw()`):
 
@@ -90,7 +90,7 @@ tar_eplus_tabular(name, job, ..., args = list(), format = eplustar__default_form
 tar_eplus_errors(name, job, info = FALSE, ..., args = list(),
   format = eplustar__default_format_df(), pattern = NULL, tar_args = list())
 
-use_eplustar(path = ".", eplus = NULL, r_version = NULL, env_manager = c("uvr", "renv"),
+use_eplustar(path = ".", eplus = NULL, r_version = NULL, env_manager = c("rig", "uvr", "renv"),
   overwrite = FALSE)
 ```
 
@@ -181,23 +181,34 @@ list(
 8. **`tar_eplus_use()` defaults to `install = FALSE`**: it verifies and locks
    `EPLUSR_*` without downloading EnergyPlus during `tar_make()`; populate
    binaries first via `eplusr::sync_eplus()`.
-9. **`use_eplustar()` defaults & layout**: `.gitignore` ignores `.eplus/`,
-   `data/models/`, and `data/sim/` while intentionally omitting `_targets/`
-   (managed by `_targets/.gitignore`) and `.Renviron`; output dirs use plural
-   `data/figures/` and `data/tables/`; `eplus = NULL` picks the newest
-   `avail_eplus()` or aborts if none is installed (pass exact `major.minor.patch`
-   via `eplus = "26.2.0"`).
+9. **`use_eplustar()` defaults & layout**: defaults to `env_manager = "rig"`
+   (`rproj.toml`, with fixed 4-platform lock targets and GitHub `git` URLs);
+   `.gitignore` ignores `.eplus/`, `data/models/`, and `data/sim/` (plus the
+   `# rig rvenv` block ignoring `/.rvenv/` and `/.Renviron.rig` when
+   `env_manager = "rig"`) while omitting `_targets/` (managed by
+   `_targets/.gitignore`) and `.Renviron` (committed under `rig proj`; local
+   secrets go in `.Renviron.rig`). Output dirs use plural `data/figures/` and
+   `data/tables/`; `eplus = NULL` picks the newest `avail_eplus()` or aborts if
+   none is installed (pass exact `major.minor.patch` via `eplus = "26.2.0"`),
+   `r_version` rejects leading zeros, and switching `env_manager` in a directory
+   with existing files from another manager aborts (`eplustar_invalid_arg`).
 10. **Keep pure measures in `R/` with `targets::tar_source()`**: plain scripts
     let `targets` track function edits automatically (avoid `{box}` / `baler`).
 
 ## Research Compendium reproduction & archive reuse
 
-Standard layout (`use_eplustar()`): `.eplus-version`, `.gitignore`, `uvr.toml`
-(or `renv.lock`), `_targets.R`, `README.md`, `R/measures.R`, `data-raw/`,
-`data/figures/`, `data/tables/` (Git-tracked); `data/models/`, `data/sim/`,
-`.eplus/` (Git-ignored); `_targets/` (self-ignored).
+Standard layout (`use_eplustar()`): `.eplus-version`, `.gitignore`, `rproj.toml`
+(or `uvr.toml` / `renv.lock`), `_targets.R`, `README.md`, `R/measures.R`,
+`data-raw/`, `data/figures/`, `data/tables/` (Git-tracked; under `rig proj`,
+also commit `rproj.lock`, `.Renviron`, `.rvenvlib/`); `data/models/`,
+`data/sim/`, `.eplus/`, and under `rig proj` `/.rvenv/` and `/.Renviron.rig`
+(Git-ignored); `_targets/` (self-ignored).
 
-- **`uvr` (default)**: first setup `uvr lock && uvr sync` (commit `uvr.lock`),
+- **`rig proj` (default)**: first setup `rig proj lock && rig proj sync`
+  (generates and commits `rproj.lock`, `.Renviron`, `.rvenvlib/`), reproduce
+  `rig proj sync --locked`, then `rig run Rscript -e "eplusr::sync_eplus()"` ->
+  `rig run Rscript -e "targets::tar_make()"`.
+- **`uvr`**: first setup `uvr lock && uvr sync` (commit `uvr.lock`),
   reproduce `uvr sync`, then `uvr run Rscript -e "eplusr::sync_eplus()"` ->
   `uvr run Rscript -e "targets::tar_make()"`.
 - **`renv`**: `Rscript -e "renv::init()"` (first setup) or
